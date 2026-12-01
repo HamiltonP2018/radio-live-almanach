@@ -177,6 +177,24 @@ El panel solo se abre desde este computador, porque el bot escucha en `127.0.0.1
    - **RTMP:** Ajustes → Emisión → Servicio «Personalizado», y pegas el servidor y la clave que te da TikTok.
    - **LIVE Studio:** usa la cámara virtual de OBS como fuente.
 
+### Desde el celular (sin LIVE Studio ni clave RTMP)
+
+El bot corre en este PC y el celular solo muestra el overlay. La app de TikTok transmite la pantalla del celular.
+
+1. Arranca el bot con `--red`:
+   ```bash
+   .venv/bin/python bot.py @tu_usuario --red
+   ```
+   En la consola sale la línea `Celular: http://192.168.x.x:8765/`.
+2. En el celular, conectado **al mismo Wi-Fi**, abre esa dirección en Chrome. Toca la pantalla una vez para que el navegador deje sonar la música y ponla en pantalla completa.
+3. Prepara el celular: «No molestar» activado, la pantalla sin apagarse sola, el cargador conectado y la rotación bloqueada en vertical.
+4. En TikTok: LIVE → **«Juegos móviles»** (compartir pantalla) → empezar. Vuelve al navegador con el overlay.
+5. Maneja el live desde el PC en http://localhost:8765/admin.
+
+Con `--red`, cualquiera en el Wi-Fi puede abrir el overlay, pero **el panel y el simulador solo funcionan en este PC**. Desde otros equipos dan error 403 y el bot ignora sus órdenes.
+Haz primero una prueba corta: revisa que el sonido de YouTube llegue al live (en Android hace falta la versión 10 o más nueva) y que no salgan notificaciones.
+Si el Linux tiene firewall (`ufw`), abre el puerto: `sudo ufw allow 8765/tcp`.
+
 ### Ajustes (`config.json`)
 
 | Clave | Qué hace |

@@ -5,6 +5,8 @@ Uso:
   python bot.py --simular     sin TikTok: los eventos salen de http://localhost:8765/simulador
   python bot.py --fondo <enlace de YouTube o TikTok>   descarga un video y lo agrega a la lista de fondos
   python bot.py --regalos     baja de TikTok el catálogo de regalos (nombres en español, monedas e imágenes)
+  python bot.py @usuario --red   además deja abrir el overlay desde el celular por el Wi-Fi
+                                 (para transmitir con «Juegos móviles»; el panel y el simulador siguen solo en este PC)
 
 El overlay (http://localhost:8765/) se carga en OBS como «Fuente de navegador» de 1080x1920.
 Pone el video de fondo, reproduce las canciones y muestra la cola, los regalos y los likes.
@@ -19,7 +21,7 @@ Comandos del chat:
 Regalos: cualquier regalo adelanta tu canción; uno de `diamantes_ya` o más la pone a sonar ya.
 Likes: llenan una barra; al llegar a la meta hay fiesta en pantalla.
 """
-import asyncio, json, os, random, re, shutil, sys, tempfile, time, unicodedata
+import asyncio, json, os, random, re, shutil, socket, sys, tempfile, time, unicodedata
 from collections import deque
 from urllib.parse import quote, quote_plus
 
@@ -924,6 +926,8 @@ async def ws_handler(request):
                 continue
             print(f'■ terminó {radio.sonando["titulo"]}', flush=True)
             await radio.siguiente(datos['id'])
+        elif not es_local(request):  # con --red, desde el Wi-Fi solo se reproduce: nada de panel ni simulador
+            continue
         elif datos.get('tipo') == 'simular':
             await simular(datos)
         elif datos.get('tipo') == 'admin':
@@ -954,8 +958,25 @@ def version_paginas():
     return int(max(os.stat(os.path.join(carpeta, f)).st_mtime for f in os.listdir(carpeta) if f.endswith('.html')))
 
 
-def pagina(nombre):
-    return lambda request: web.FileResponse(os.path.join(AQUI, 'overlay', nombre), headers={'Cache-Control': 'no-cache'})
+def pagina(nombre, solo_local=False):
+    def responder(request):
+        if solo_local and not es_local(request):
+            return web.Response(status=403, text='Esta página solo se abre en el PC donde corre el bot.')
+        return web.FileResponse(os.path.join(AQUI, 'overlay', nombre), headers={'Cache-Control': 'no-cache'})
+    return responder
+
+
+def es_local(request):
+    return request.remote in ('127.0.0.1', '::1')
+
+
+def ip_wifi():
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+        try:
+            s.connect(('10.255.255.255', 1))  # UDP no manda nada: solo elige la interfaz de salida
+            return s.getsockname()[0]
+        except OSError:
+            return None
 
 
 # ---- conexión a TikTok LIVE ----
@@ -1023,8 +1044,8 @@ async def conectar_tiktok(usuario):
 async def main():
     app = web.Application()
     app.router.add_get('/', pagina('index.html'))
-    app.router.add_get('/simulador', pagina('simulador.html'))
-    app.router.add_get('/admin', pagina('admin.html'))
+    app.router.add_get('/simulador', pagina('simulador.html', solo_local=True))
+    app.router.add_get('/admin', pagina('admin.html', solo_local=True))
     app.router.add_get('/regalos.json', lambda request: web.FileResponse(REGALOS))
     app.router.add_get('/ws', ws_handler)
     os.makedirs(os.path.join(AQUI, 'regalos'), exist_ok=True)
@@ -1032,8 +1053,11 @@ async def main():
         app.router.add_static(f'/{carpeta}/', os.path.join(AQUI, carpeta))
     runner = web.AppRunner(app)
     await runner.setup()
-    await web.TCPSite(runner, '127.0.0.1', CFG['puerto']).start()
+    red = '--red' in sys.argv
+    await web.TCPSite(runner, '0.0.0.0' if red else '127.0.0.1', CFG['puerto']).start()
     print(f'Overlay:    http://localhost:{CFG["puerto"]}/')
+    if red:
+        print(f'Celular:    http://{ip_wifi() or "<IP de este PC>"}:{CFG["puerto"]}/   (mismo Wi-Fi)')
     print(f'Simulador:  http://localhost:{CFG["puerto"]}/simulador')
     print(f'Admin:      http://localhost:{CFG["puerto"]}/admin')
     print(f'Catálogo:   {len(radio.catalogo)} canciones')
