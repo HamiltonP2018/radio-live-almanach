@@ -25,7 +25,7 @@ import asyncio, json, os, random, re, shutil, socket, sys, tempfile, time, unico
 from collections import deque
 from urllib.parse import quote, quote_plus
 
-from aiohttp import ClientSession, ClientTimeout, web, WSMsgType
+from aiohttp import ClientError, ClientSession, ClientTimeout, web, WSMsgType
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 VERSION_OVERLAY = 2  # un overlay más viejo (otra pestaña olvidada) no puede saltar canciones
@@ -235,23 +235,97 @@ async def radio_youtube_music(yt, cuantos=25):
     return canciones
 
 
-def ordenar_por_nombre(resultados, cancion):
-    """Pone primero el resultado cuyo título coincide con el nombre pedido (sin «(Remix)», «[Live]»…):
-    así «!play La Bachata» suena «La Bachata» aunque YouTube Music muestre antes otra cosa. El artista es opcional."""
-    buscado = normalizar(cancion)
-    limpio = lambda t: normalizar(re.sub(r'\(.*?\)|\[.*?\]', '', t))
-    def puntaje(r):
+def palabras_artista(artista):
+    """«Carlos Vives y Shakira» → {'carlos', 'vives', 'shakira'} (sin «y», «feat»…), para comparar artistas."""
+    return set(re.findall(r'\w+', normalizar(artista or ''))) - {'y', 'ft', 'feat', 'featuring', 'and', 'x', 'con', 'with'}
+
+
+def elegir_original(canciones, videos, cancion, artista=''):
+    """La versión original de `cancion` y sus respaldos por si YouTube no la deja reproducir: (primera, [yt…]).
+    Con artista pedido gana la de ese artista; sin artista, la versión más escuchada del título (la original casi siempre
+    tiene millones de reproducciones y los covers unos cientos). Los respaldos son del mismo artista, nunca covers."""
+    # sin paréntesis ni puntuación: «Hips Don't Lie (feat. Wyclef Jean)» = «hips dont lie»
+    limpio = lambda t: ' '.join(re.sub(r"[^\w\s]", '', normalizar(re.sub(r'\(.*?\)|\[.*?\]', '', t))).split())
+    buscado = limpio(cancion)
+    def parecido(r):  # 0 mismo título, 1 empieza igual, 2 lo contiene, 3 otra canción
         titulo = limpio(r['titulo'])
         if titulo == buscado:
             return 0
         if titulo.startswith(buscado) or buscado.startswith(titulo):
             return 1
         return 2 if buscado in titulo else 3
-    return sorted(resultados, key=puntaje)  # sorted es estable: entre iguales respeta el orden de YouTube Music
+    def ordenar(lista):  # sorted es estable: entre iguales respeta el orden de YouTube Music
+        return sorted((r for r in lista if parecido(r) < 3), key=lambda r: (parecido(r) > 1, -r.get('reproducciones', 0)))
+    candidatas = ordenar(canciones) or ordenar(videos) or canciones or videos
+    if not candidatas:
+        return None, []
+    de = lambda r, palabras: palabras <= palabras_artista(r.get('artista'))
+    pedido = palabras_artista(artista)
+    if pedido and any(de(r, pedido) for r in candidatas):
+        primera = next(r for r in candidatas if de(r, pedido))
+    else:  # sin artista, o el artista escrito no aparece (mal escrito): la más escuchada
+        primera = candidatas[0]
+    # el artista principal: el video oficial de «Carlos Vives y Shakira» puede estar solo a nombre de Carlos Vives
+    principal = re.split(r'\s+(?:y|&|feat\.?|ft\.?|x|con)\s+|,\s*', primera.get('artista') or '', flags=re.I)[0]
+    suyo = palabras_artista(principal)
+    respaldos = []
+    for r in candidatas + ordenar(videos):
+        if r['yt'] != primera['yt'] and r['yt'] not in respaldos and de(r, suyo):
+            respaldos.append(r['yt'])
+    return primera, respaldos[:4]
 
 
-async def buscar_youtube_music(consulta, cuantos=5):
-    """Las primeras canciones que da YouTube Music para `consulta`: [{"yt", "titulo"}]."""
+def cifra(texto):
+    """«1081 M reproducciones» → 1081000000; «11 mil M» → 11000000000; «2,6 K» → 2600; «213 reproducciones» → 213."""
+    m = re.match(r'\s*(\d[\d.,]*)\s*(mil\s+M|K|M|B|mil)?\b', texto or '', re.I)
+    if not m:
+        return 0
+    numero = float(m[1].replace('.', '').replace(',', '.'))
+    unidad = re.sub(r'\s+', ' ', (m[2] or '').lower())
+    return int(numero * {'k': 1e3, 'mil': 1e3, 'm': 1e6, 'mil m': 1e9, 'b': 1e9}.get(unidad, 1))
+
+
+FILTRO_CANCIONES = 'EgWKAQIIAWoKEAkQBRAKEAMQBA%3D%3D'  # pestaña «Canciones» de la búsqueda de YouTube Music
+FILTRO_VIDEOS = 'EgWKAQIQAWoKEAkQChAFEAMQBA%3D%3D'     # pestaña «Videos»
+
+
+async def buscar_youtube_music(consulta, cuantos=5, videos=False):
+    """Las canciones (o los videos) que da YouTube Music para `consulta`: [{"yt", "titulo", "artista", "reproducciones"}].
+    Usa la búsqueda de music.youtube.com, que dice de quién es cada resultado; si falla, la de yt-dlp, que no lo dice."""
+    cuerpo = {'context': {'client': {'clientName': 'WEB_REMIX', 'clientVersion': '1.20241127.01.00', 'hl': 'es', 'gl': 'CO'}},
+              'query': consulta, 'params': FILTRO_VIDEOS if videos else FILTRO_CANCIONES}
+    try:
+        async with ClientSession(timeout=ClientTimeout(total=15)) as s:
+            async with s.post('https://music.youtube.com/youtubei/v1/search?prettyPrint=false', json=cuerpo,
+                              headers={'Origin': 'https://music.youtube.com', 'Referer': 'https://music.youtube.com/'}) as r:
+                datos = await r.json(content_type=None)
+    except (ClientError, asyncio.TimeoutError, ValueError):
+        datos = {}
+    def filas(o):
+        if isinstance(o, dict):
+            if 'musicResponsiveListItemRenderer' in o:
+                yield o['musicResponsiveListItemRenderer']
+            for v in o.values():
+                yield from filas(v)
+        elif isinstance(o, list):
+            for v in o:
+                yield from filas(v)
+    resultados = []
+    for f in filas(datos):
+        yt = (f.get('playlistItemData') or {}).get('videoId')
+        columnas = [''.join(run.get('text', '') for run in
+                            ((c.get('musicResponsiveListItemFlexColumnRenderer') or {}).get('text') or {}).get('runs', []))
+                    for c in f.get('flexColumns', [])]
+        if not yt or len(yt) != 11 or len(columnas) < 2:
+            continue
+        partes = columnas[1].split(' • ')  # canciones: artista • álbum • 3:46 | videos: artista • 881 M de visualizaciones • 3:51
+        vistas = columnas[2] if len(columnas) > 2 else (partes[1] if len(partes) > 2 else '')
+        resultados.append({'yt': yt, 'titulo': columnas[0], 'artista': partes[0], 'reproducciones': cifra(vistas)})
+    return resultados[:cuantos] if resultados else await buscar_con_ytdlp(consulta, cuantos)
+
+
+async def buscar_con_ytdlp(consulta, cuantos=5):
+    """Respaldo de la búsqueda: las primeras canciones de YouTube Music según yt-dlp: [{"yt", "titulo"}]."""
     url = 'https://music.youtube.com/search?q=' + quote_plus(consulta) + '#songs'
     p = await asyncio.create_subprocess_exec(
         *YTDLP, '--no-warnings', '--flat-playlist', '--playlist-items', f'1-{cuantos}', '-J', url,
@@ -605,7 +679,7 @@ class Radio:
             await self.enviar(self.estado())
 
     async def play(self, nombre, consulta):
-        """!play canción - artista: busca en YouTube Music y encola el primer resultado (los demás quedan de respaldo)."""
+        """!play canción - artista: busca en YouTube Music y encola la versión original (otras del mismo artista quedan de respaldo)."""
         if not consulta:
             await self.alerta('aviso', f'{nombre}: escribe !play y el nombre de la canción')
             return
@@ -617,22 +691,26 @@ class Radio:
             return  # una búsqueda a la vez por persona
         self.buscando.add(nombre)
         try:
-            resultados = await buscar_youtube_music(consulta)
+            canciones, videos = await asyncio.gather(buscar_youtube_music(consulta, 20),
+                                                     buscar_youtube_music(consulta, 20, videos=True))
         finally:
             self.buscando.discard(nombre)
-        if not resultados:
+        cancion, _, artista = consulta.partition(' - ')
+        primero, respaldos = elegir_original(canciones, videos, cancion, artista)
+        if not primero:
             await self.alerta('aviso', f'{nombre}: no encontré «{consulta[:40]}»', 'Prueba agregando el artista: !play canción - artista')
             return
-        resultados = ordenar_por_nombre(resultados, consulta.split(' - ', 1)[0])
-        primero = resultados[0]
         if any(p.get('yt') == primero['yt'] for p in self.cola) or (self.sonando and self.sonando.get('yt') == primero['yt']):
             await self.alerta('aviso', f'«{primero["titulo"]}» ya está en la cola', 'Pide otra con !play')
             return
-        await self.encolar_youtube(primero, nombre, consulta, [r['yt'] for r in resultados[1:]])
+        await self.encolar_youtube(primero, nombre, consulta, respaldos)
 
     async def encolar_youtube(self, resultado, nombre, consulta='', alternativas=()):
-        artista = consulta.split(' - ', 1)[1].strip() if ' - ' in consulta else ''
+        # el artista real de YouTube Music, si lo hay; si no, el que escribió el público
+        artista = resultado.get('artista') or (consulta.split(' - ', 1)[1].strip() if ' - ' in consulta else '')
         titulo = resultado['titulo']
+        if resultado.get('artista'):
+            consulta = f'{titulo} - {artista}'  # la letra se busca mejor con el nombre real
         if artista and normalizar(artista) not in normalizar(titulo):
             titulo += f' · {artista}'
         pedido = {'id': self.siguiente_id, 'n': '♪', 'titulo': titulo[:80], 'url': None, 'yt': resultado['yt'],

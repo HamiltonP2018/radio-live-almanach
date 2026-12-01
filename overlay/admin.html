@@ -551,9 +551,10 @@ $('#fondoSig').onclick = () => moverFondo(1);
 // ---- buscar en YouTube Music ----
 function pintarResultados(lista) {
   $('#buscarBtn').disabled = false; $('#buscarBtn').textContent = '🔎 Buscar';
+  const nombre = r => r.artista ? `${r.titulo} · ${r.artista}` : r.titulo;
   $('#resultados').innerHTML = lista.length ? lista.map(r => `<li><span class="num">♪</span>
-      <span class="tit">${esc(r.titulo)}<small><a href="https://music.youtube.com/watch?v=${esc(r.yt)}" target="_blank" rel="noopener" style="color:inherit">${esc(r.yt)}</a></small></span>
-      <button class="icono" data-yt="${esc(r.yt)}" data-titulo="${esc(r.titulo)}">＋ Poner</button></li>`).join('')
+      <span class="tit">${esc(nombre(r))}<small><a href="https://music.youtube.com/watch?v=${esc(r.yt)}" target="_blank" rel="noopener" style="color:inherit">${esc(r.yt)}</a></small></span>
+      <button class="icono" data-yt="${esc(r.yt)}" data-titulo="${esc(nombre(r))}">＋ Poner</button></li>`).join('')
     : '<li class="vacio">Sin resultados.</li>';
 }
 $('#buscarBtn').onclick = () => {
