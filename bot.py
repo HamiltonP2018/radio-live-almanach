@@ -1047,6 +1047,11 @@ async def main():
     app.router.add_get('/simulador', pagina('simulador.html', solo_local=True))
     app.router.add_get('/admin', pagina('admin.html', solo_local=True))
     app.router.add_get('/regalos.json', lambda request: web.FileResponse(REGALOS))
+    # app instalable en el celular: el service worker tiene que servirse desde la raíz para cubrir todo el sitio
+    app.router.add_get('/manifest.webmanifest', lambda request: web.FileResponse(
+        os.path.join(AQUI, 'overlay', 'manifest.webmanifest'), headers={'Content-Type': 'application/manifest+json'}))
+    app.router.add_get('/sw.js', lambda request: web.FileResponse(
+        os.path.join(AQUI, 'overlay', 'sw.js'), headers={'Content-Type': 'text/javascript', 'Cache-Control': 'no-cache'}))
     app.router.add_get('/ws', ws_handler)
     os.makedirs(os.path.join(AQUI, 'regalos'), exist_ok=True)
     for carpeta in ('overlay', 'canciones', 'fondo', 'regalos'):

@@ -186,7 +186,7 @@ El bot corre en este PC y el celular solo muestra el overlay. La app de TikTok t
    .venv/bin/python bot.py @tu_usuario --red
    ```
    En la consola sale la línea `Celular: http://192.168.x.x:8765/`.
-2. En el celular, conectado **al mismo Wi-Fi**, abre esa dirección en Chrome. Toca la pantalla una vez para que el navegador deje sonar la música y ponla en pantalla completa.
+2. En el celular, conectado **al mismo Wi-Fi**, abre esa dirección en Chrome. Sale «Toca para empezar»: ese toque pone el overlay a **pantalla completa** (sin barras de Chrome ni del sistema), lo bloquea en vertical y desbloquea la música. Si sales de la pantalla completa, vuelve con otro toque.
 3. Prepara el celular: «No molestar» activado, la pantalla sin apagarse sola, el cargador conectado y la rotación bloqueada en vertical.
 4. En TikTok: LIVE → **«Juegos móviles»** (compartir pantalla) → empezar. Vuelve al navegador con el overlay.
 5. Maneja el live desde el PC en http://localhost:8765/admin.
@@ -194,6 +194,19 @@ El bot corre en este PC y el celular solo muestra el overlay. La app de TikTok t
 Con `--red`, cualquiera en el Wi-Fi puede abrir el overlay, pero **el panel y el simulador solo funcionan en este PC**. Desde otros equipos dan error 403 y el bot ignora sus órdenes.
 Haz primero una prueba corta: revisa que el sonido de YouTube llegue al live (en Android hace falta la versión 10 o más nueva) y que no salgan notificaciones.
 Si el Linux tiene firewall (`ufw`), abre el puerto: `sudo ufw allow 8765/tcp`.
+
+#### Instalarlo como app
+
+El overlay se puede instalar como app con el ícono del búho. Así abre siempre a pantalla completa, sin barra de direcciones, y mantiene la pantalla encendida. Si el bot no está corriendo, la app muestra «No encuentro el bot en el PC» y se reintenta sola.
+
+Chrome solo instala apps de sitios seguros (https o localhost), y `http://192.168.x.x` no cuenta como seguro. Por eso hay que avisarle **una sola vez** que este es de confianza:
+
+1. En el Chrome del celular abre `chrome://flags/#unsafely-treat-insecure-origin-as-secure`.
+2. En el cuadro escribe la dirección exacta del bot, por ejemplo `http://192.168.1.7:8765`, ponlo en **Enabled** y toca **Relaunch**.
+3. Abre esa dirección, menú ⋮ → **«Instalar app»** (o «Agregar a pantalla principal» → «Instalar»).
+
+Si el router le cambia la IP al PC, hay que volver a escribirla en ese cuadro y reinstalar. Para que no cambie, en el router se le puede reservar la IP al PC.
+Sin instalarla también funciona: el toque de inicio ya pone la pantalla completa.
 
 ### Ajustes (`config.json`)
 
