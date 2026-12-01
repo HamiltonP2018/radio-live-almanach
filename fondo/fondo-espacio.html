@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Fondo del live: espacio en bucle</title>
+<style>
+  html, body { margin: 0; background: #000; }
+  #stage { width: 540px; height: 960px; position: relative; overflow: hidden; }
+  canvas { display: block; }
+</style>
+</head>
+<body>
+<!-- Fondo genérico para el live: todo se mueve con periodo DUR, así el último cuadro empalma con el primero.
+     Render: node ../../herramientas/render.js fondo-espacio.html fondo.mp4 30 -->
+<div id="stage"><canvas id="c" width="1080" height="1920" style="width:540px;height:960px"></canvas></div>
+<script>
+const DUR = 20, W = 1080, H = 1920, TAU = Math.PI * 2;
+const c = document.getElementById('c').getContext('2d');
+
+// aleatorio con semilla, para que cada render salga igual
+let semilla = 7;
+const azar = () => (semilla = (semilla * 16807) % 2147483647) / 2147483647;
+
+const estrellas = Array.from({ length: 260 }, () => ({
+  x: azar() * W, y: azar() * H, r: azar() * 2.6 + .5, fase: azar() * TAU, vel: 1 + Math.floor(azar() * 3), capa: azar(),
+}));
+const nebulosas = [
+  { x: .25, y: .22, r: 620, color: '123,44,191', amp: 60, fase: 0 },
+  { x: .80, y: .48, r: 560, color: '76,201,240', amp: 80, fase: 2 },
+  { x: .35, y: .80, r: 700, color: '44,50,144', amp: 70, fase: 4 },
+  { x: .70, y: .12, r: 420, color: '255,140,66', amp: 50, fase: 1 },
+];
+
+function cuadro(t) {
+  const a = t / DUR * TAU; // un giro completo por ciclo
+
+  const fondo = c.createLinearGradient(0, 0, 0, H);
+  fondo.addColorStop(0, '#0d1040'); fondo.addColorStop(.5, '#1B1F5E'); fondo.addColorStop(1, '#0a0c30');
+  c.fillStyle = fondo; c.fillRect(0, 0, W, H);
+
+  // nebulosas que respiran
+  c.globalCompositeOperation = 'lighter';
+  for (const n of nebulosas) {
+    const x = n.x * W + Math.cos(a + n.fase) * n.amp, y = n.y * H + Math.sin(a + n.fase) * n.amp;
+    const r = n.r * (1 + .08 * Math.sin(a * 2 + n.fase));
+    const g = c.createRadialGradient(x, y, 0, x, y, r);
+    g.addColorStop(0, `rgba(${n.color},.30)`); g.addColorStop(1, `rgba(${n.color},0)`);
+    c.fillStyle = g; c.fillRect(0, 0, W, H);
+  }
+  c.globalCompositeOperation = 'source-over';
+
+  // estrellas: titilan y bajan despacio (dan una vuelta exacta de alto en el ciclo)
+  for (const s of estrellas) {
+    const y = (s.y + t / DUR * H * (s.capa < .5 ? 0 : 1)) % H;
+    c.globalAlpha = .35 + .55 * (.5 + .5 * Math.sin(a * s.vel + s.fase));
+    c.fillStyle = '#fff'; c.beginPath(); c.arc(s.x, y, s.r, 0, TAU); c.fill();
+  }
+  c.globalAlpha = 1;
+
+  // planeta con anillo, flotando
+  planeta(760 + Math.sin(a) * 20, 1420 + Math.cos(a) * 30, 150, '#FF8C42', '#7B2CBF', a);
+  // luna pequeña en órbita
+  const lx = 220 + Math.cos(a) * 90, ly = 560 + Math.sin(a) * 40;
+  const lg = c.createRadialGradient(lx - 15, ly - 15, 5, lx, ly, 55);
+  lg.addColorStop(0, '#e8ecff'); lg.addColorStop(1, '#5a62b8');
+  c.fillStyle = lg; c.beginPath(); c.arc(lx, ly, 55, 0, TAU); c.fill();
+
+  // estrella fugaz una vez por ciclo
+  const f = (t % DUR) / DUR;
+  if (f > .55 && f < .65) {
+    const p = (f - .55) / .1, x = 200 + p * 700, y = 300 + p * 350;
+    const g = c.createLinearGradient(x - 180, y - 90, x, y);
+    g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(1, `rgba(255,255,255,${1 - p})`);
+    c.strokeStyle = g; c.lineWidth = 4; c.beginPath(); c.moveTo(x - 180, y - 90); c.lineTo(x, y); c.stroke();
+  }
+}
+
+function planeta(x, y, r, c1, c2, a) {
+  c.save();
+  c.translate(x, y); c.rotate(-.35 + Math.sin(a) * .04);
+  // mitad trasera del anillo
+  c.strokeStyle = 'rgba(255,214,10,.55)'; c.lineWidth = 14;
+  c.beginPath(); c.ellipse(0, 0, r * 1.8, r * .42, 0, Math.PI, TAU); c.stroke();
+  const g = c.createRadialGradient(-r * .35, -r * .35, r * .1, 0, 0, r);
+  g.addColorStop(0, c1); g.addColorStop(1, c2);
+  c.fillStyle = g; c.beginPath(); c.arc(0, 0, r, 0, TAU); c.fill();
+  // mitad delantera del anillo
+  c.beginPath(); c.ellipse(0, 0, r * 1.8, r * .42, 0, 0, Math.PI); c.stroke();
+  c.restore();
+}
+
+window.__dur = DUR;
+window.__seek = t => cuadro(t);
+if (!location.search.includes('render')) {
+  const t0 = performance.now();
+  (function bucle() { cuadro(((performance.now() - t0) / 1000) % DUR); requestAnimationFrame(bucle); })();
+} else cuadro(0);
+</script>
+</body>
+</html>

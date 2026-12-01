@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Simulador del live</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; display: flex; height: 100vh; font: 15px system-ui, sans-serif; background: #10123a; color: #eef; }
+  iframe { flex: none; height: 100vh; aspect-ratio: 9 / 16; border: 0; }
+  #panel { flex: 1; padding: 20px; overflow: auto; max-width: 560px; display: flex; flex-direction: column; gap: 14px; }
+  h1 { font-size: 20px; margin: 0; }
+  p { margin: 0; opacity: .7; }
+  section { border: 1px solid #3a3f8f; border-radius: 12px; padding: 12px; }
+  h2 { font-size: 13px; letter-spacing: 1px; text-transform: uppercase; color: #4CC9F0; margin: 0 0 8px; font-weight: 700; }
+  input { width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid #3a3f8f; background: #1B1F5E; color: #fff; font: inherit; }
+  input:focus { outline: 2px solid #4CC9F0; outline-offset: 1px; }
+  .fila { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+  button { padding: 8px 12px; border-radius: 8px; border: 0; background: #2C3290; color: #fff; font: inherit; cursor: pointer; }
+  button:hover { background: #4CC9F0; color: #1B1F5E; }
+  button.regalo { background: #7B2CBF; display: inline-flex; align-items: center; gap: 6px; }
+  button.regalo img { width: 26px; height: 26px; object-fit: contain; }
+  button.enviar { background: #FFD60A; color: #10123a; font-weight: 700; padding: 10px 18px; }
+
+  /* chat */
+  #chat .escribir { display: flex; gap: 8px; }
+  #chat #nombre { width: 130px; flex: none; }
+  #chat #texto { flex: 1; font-size: 16px; }
+  #chat .ayuda { font-size: 12px; opacity: .6; margin-top: 6px; }
+  #mensajes { list-style: none; margin: 10px 0 0; padding: 0; max-height: 260px; overflow: auto; display: flex; flex-direction: column-reverse; gap: 6px; }
+  #mensajes li { padding: 7px 10px; border-radius: 10px; background: #1B1F5E; line-height: 1.35; word-break: break-word; }
+  #mensajes li b { color: #FFD60A; margin-right: 4px; }
+  #mensajes li.bot { background: transparent; border: 1px dashed #3a3f8f; font-size: 13px; opacity: .85; }
+  #mensajes li.bot b { color: #4CC9F0; }
+  .atajos button { font-size: 13px; padding: 6px 10px; }
+</style>
+</head>
+<body>
+<iframe title="Overlay"></iframe>
+<div id="panel">
+  <div>
+    <h1>Simulador del live</h1>
+    <p>Escribe como si fueras alguien del público. Lo que envíes le llega al bot igual que un comentario de TikTok.</p>
+  </div>
+
+  <section id="chat">
+    <h2>Chat</h2>
+    <div class="escribir">
+      <input id="nombre" value="Ana" title="Quién escribe" aria-label="Nombre de quien escribe">
+      <input id="texto" placeholder="Escribe un comentario… ej: !play La Bachata" autocomplete="off" autofocus aria-label="Comentario">
+      <button class="enviar" id="enviarTexto">Enviar</button>
+    </div>
+    <div class="ayuda">Enter envía · ↑ trae tu último mensaje · cambia el nombre para hablar como otra persona</div>
+    <div class="fila atajos">
+      <button data-n="Ana">Ana</button><button data-n="Carlos">Carlos</button><button data-n="Luisa">Luisa</button><button data-n="Pedro">Pedro</button>
+    </div>
+    <ul id="mensajes"></ul>
+  </section>
+
+  <section>
+    <h2>Atajos (se escriben en el chat para que los edites)</h2>
+    <div class="fila atajos">
+      <button data-c="!play ">!play …</button>
+      <button data-c="!play Blinding Lights - The Weeknd">!play Blinding Lights - The Weeknd</button>
+      <button data-c="!fondo">!fondo</button>
+      <button data-c="!pedir ">!pedir …</button>
+    </div>
+  </section>
+
+  <section>
+    <h2>Regalos</h2>
+    <div class="fila">
+      <button class="regalo" data-gid="7934" data-g="Quiéreme"><img src="/regalos/7934.webp" alt="">Quiéreme · 1</button>
+      <button class="regalo" data-gid="5487" data-g="Corazón coreano"><img src="/regalos/5487.webp" alt="">Corazón coreano · 5</button>
+      <button class="regalo" data-gid="8913" data-g="Rosa"><img src="/regalos/8913.webp" alt="">Rosa · 10</button>
+      <button class="regalo" data-gid="5879" data-g="Rosquilla"><img src="/regalos/5879.webp" alt="">Rosquilla · 30</button>
+      <button class="regalo" data-gid="51281" data-g="Vinilo de DJ"><img src="/regalos/51281.webp" alt="">Vinilo de DJ · 10 (saltar)</button>
+      <button class="regalo" data-gid="5655" data-g="Rosa"><img src="/regalos/5655.webp" alt="">Rosa clásica · 1</button>
+    </div>
+    <div class="fila"><label style="display:flex;align-items:center;gap:8px;opacity:.8">Cantidad (racha)
+      <input id="cantidad" type="number" min="1" max="99" value="1" style="width:80px"></label>
+    </div>
+  </section>
+
+  <section>
+    <h2>Otros</h2>
+    <div class="fila">
+      <button data-like="25">❤️ 25 likes</button><button data-like="150">❤️ 150 likes</button>
+      <button id="seguir">Seguir</button><button id="entrar">Entrar al live</button>
+    </div>
+  </section>
+</div>
+<script>
+const $ = s => document.querySelector(s);
+const esc = t => String(t ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+$('iframe').src = '/' + location.search; // /simulador?silencio abre el overlay sin sonido
+let ws, ultimo = '', versionVista = 0;
+
+(function conectar() {
+  ws = new WebSocket(`ws://${location.host}/ws`);
+  // las respuestas del bot (avisos, pedidos, regalos) también salen en el chat
+  ws.onmessage = m => {
+    const d = JSON.parse(m.data);
+    if (d.tipo === 'alerta') linea('bot', 'Bot', d.texto + (d.sub ? ` — ${d.sub}` : ''));
+    if (d.tipo === 'estado') {
+      if (versionVista && d.version && d.version !== versionVista) return location.reload(); // se actualizó la página
+      versionVista = d.version;
+    }
+  };
+  ws.onclose = () => setTimeout(conectar, 2000);
+})();
+
+function linea(clase, quien, texto) {
+  const li = document.createElement('li');
+  li.className = clase;
+  li.innerHTML = `<b>${esc(quien)}</b>${esc(texto)}`;
+  $('#mensajes').prepend(li);
+  while ($('#mensajes').children.length > 60) $('#mensajes').lastChild.remove();
+}
+
+function simular(evento, extra = {}) {
+  const m = { tipo: 'simular', evento, nombre: $('#nombre').value.trim() || 'invitado', ...extra };
+  if (ws.readyState !== 1) return linea('bot', 'Simulador', 'Sin conexión con el bot. ¿Está corriendo?');
+  ws.send(JSON.stringify(m));
+  return m;
+}
+
+function enviarTexto() {
+  const texto = $('#texto').value.trim();
+  if (!texto) return $('#texto').focus();
+  const m = simular('comentario', { texto });
+  if (m) linea('', m.nombre, texto);
+  ultimo = texto;
+  $('#texto').value = '';
+  $('#texto').focus();
+}
+$('#enviarTexto').onclick = enviarTexto;
+$('#texto').onkeydown = e => {
+  if (e.key === 'Enter') { e.preventDefault(); enviarTexto(); }
+  if (e.key === 'ArrowUp' && !$('#texto').value && ultimo) { e.preventDefault(); $('#texto').value = ultimo; }
+};
+
+document.querySelectorAll('[data-n]').forEach(b => b.onclick = () => { $('#nombre').value = b.dataset.n; $('#texto').focus(); });
+document.querySelectorAll('[data-c]').forEach(b => b.onclick = () => {
+  $('#texto').value = b.dataset.c;
+  $('#texto').focus();
+  $('#texto').setSelectionRange(b.dataset.c.length, b.dataset.c.length);
+});
+document.querySelectorAll('[data-gid]').forEach(b => b.onclick = () => {
+  const cantidad = Math.max(1, +$('#cantidad').value || 1);
+  if (simular('regalo', { id: +b.dataset.gid, regalo: b.dataset.g, cantidad }))
+    linea('', $('#nombre').value, `🎁 envió ${cantidad > 1 ? cantidad + '× ' : ''}${b.dataset.g}`);
+});
+document.querySelectorAll('[data-like]').forEach(b => b.onclick = () => {
+  if (simular('like', { cantidad: b.dataset.like })) linea('', $('#nombre').value, `❤️ ${b.dataset.like} likes`);
+});
+$('#seguir').onclick = () => simular('seguir') && linea('', $('#nombre').value, '💖 empezó a seguir');
+$('#entrar').onclick = () => simular('entrar') && linea('', $('#nombre').value, '👋 entró al live');
+</script>
+</body>
+</html>

@@ -1,0 +1,661 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Admin · Radio Almanach</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --fondo: #0f1238; --panel: #1B1F5E; --panel2: #232870; --borde: #2f3590; --texto: #eef0ff; --suave: #a9afe0;
+    --cielo: #4CC9F0; --sol: #FFD60A; --naranja: #FF8C42; --morado: #7B2CBF; --rojo: #ff5d6c; --verde: #3ddc97;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--fondo); color: var(--texto); font: 15px/1.45 'Nunito', system-ui, sans-serif; }
+  h1, h2 { font-family: 'Fredoka', sans-serif; font-weight: 600; margin: 0; }
+  h2 { font-size: 15px; letter-spacing: 1.5px; color: var(--cielo); text-transform: uppercase; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  h2 small { font-family: 'Nunito'; letter-spacing: 0; text-transform: none; color: var(--suave); font-weight: 700; }
+  button, input, select { font: inherit; color: inherit; }
+  button { border: 0; border-radius: 10px; padding: 8px 14px; background: var(--panel2); cursor: pointer; font-weight: 700; white-space: nowrap; }
+  button:hover { filter: brightness(1.25); }
+  button.primario { background: var(--sol); color: var(--fondo); }
+  button.peligro { background: transparent; color: var(--rojo); border: 1px solid rgba(255,93,108,.4); }
+  button.icono { padding: 4px 9px; border-radius: 8px; }
+  input, select { width: 100%; background: var(--fondo); border: 1px solid var(--borde); border-radius: 10px; padding: 8px 10px; }
+  input[type=checkbox] { width: auto; accent-color: var(--sol); }
+  input[type=range] { padding: 0; accent-color: var(--sol); border: 0; background: none; }
+  label { display: block; color: var(--suave); font-size: 13px; font-weight: 700; margin-bottom: 4px; }
+
+  header { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
+           padding: 12px 20px; background: rgba(15,18,56,.92); backdrop-filter: blur(8px); border-bottom: 1px solid var(--borde); }
+  header h1 { font-size: 20px; }
+  header h1 b { color: var(--sol); }
+  #conexion { font-size: 13px; color: var(--suave); display: flex; align-items: center; gap: 6px; }
+  #conexion i { width: 9px; height: 9px; border-radius: 50%; background: var(--rojo); }
+  #conexion.ok i { background: var(--verde); }
+  header nav { margin-left: auto; display: flex; gap: 14px; font-size: 13px; }
+  header nav a { color: var(--suave); }
+
+  main { display: grid; grid-template-columns: 300px minmax(0, 1fr) minmax(0, 1fr); gap: 16px; padding: 16px 20px 40px; max-width: 1500px; margin: 0 auto; }
+  .col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+  section { background: var(--panel); border: 1px solid var(--borde); border-radius: 16px; padding: 16px; }
+
+  #vista { padding: 10px; }
+  #vista .marco { aspect-ratio: 9 / 16; border-radius: 10px; overflow: hidden; background: #000; }
+  #vista iframe { width: 100%; height: 100%; border: 0; }
+  #vista .pie { display: flex; justify-content: space-between; align-items: center; margin-top: 8px; font-size: 13px; color: var(--suave); }
+
+  #ahora .titulo { font-family: 'Fredoka'; font-size: 24px; font-weight: 600; line-height: 1.2; }
+  #ahora .quien { color: var(--suave); margin: 2px 0 14px; }
+  #ahora .quien b { color: var(--sol); }
+  .controles { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .cine { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--borde); display: grid; gap: 8px; }
+  .cine label { margin: 0; }
+  .cine input { width: 90px; }
+  #cineEstado { color: var(--sol); font-weight: 700; }
+  .letra-ctl { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--borde); }
+  #letraEstado { font-weight: 800; margin-left: 6px; }
+  #letraEstado.si { color: var(--verde); } #letraEstado.no { color: var(--suave); } #letraEstado.busca { color: var(--sol); }
+  #letraDesfase { min-width: 64px; text-align: center; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .fondo-rapido { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--borde); }
+  .fondo-rapido .controles { flex-wrap: nowrap; }
+  .fondo-rapido select { flex: 1; min-width: 0; }
+  .volumen { display: flex; align-items: center; gap: 10px; margin-top: 14px; color: var(--suave); font-weight: 700; }
+  .volumen input { flex: 1; }
+  .volumen span { width: 42px; text-align: right; color: var(--texto); }
+  .cifras { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 14px; }
+  .cifra { background: var(--fondo); border-radius: 10px; padding: 8px 10px; }
+  .cifra b { display: block; font-family: 'Fredoka'; font-size: 20px; }
+  .cifra span { font-size: 12px; color: var(--suave); }
+
+  ul.lista { list-style: none; margin: 0; padding: 0; }
+  ul.lista li { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--borde); }
+  ul.lista li:last-child { border-bottom: 0; }
+  .num { flex: none; min-width: 30px; height: 30px; border-radius: 8px; background: var(--panel2); display: grid; place-items: center; font-family: 'Fredoka'; }
+  .prio .num { background: var(--sol); color: var(--fondo); }
+  .tit { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
+  .tit small { display: block; color: var(--suave); font-weight: 600; }
+  .vacio { color: var(--suave); padding: 6px 0; }
+  .fila { display: flex; gap: 8px; margin-top: 12px; }
+  .fila > :first-child { flex: 1; min-width: 0; }
+
+  .ajustes { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .ajustes .ancho { grid-column: 1 / -1; }
+  .ajustes .check { display: flex; align-items: center; gap: 8px; color: var(--texto); font-size: 14px; margin: 0; }
+  .ayuda { font-size: 12px; color: var(--suave); margin-top: 3px; }
+  .guardar { display: flex; align-items: center; gap: 12px; margin-top: 14px; }
+  #guardado { font-size: 13px; color: var(--verde); opacity: 0; transition: opacity .3s; }
+
+  #actividad { max-height: 360px; overflow: auto; font-size: 14px; }
+  #actividad li { display: block; }
+  #actividad time { color: var(--suave); font-size: 12px; margin-right: 6px; font-variant-numeric: tabular-nums; }
+
+  #catalogo { max-height: 320px; overflow: auto; }
+  #reglas img, #sugerencias img { flex: none; width: 44px; height: 44px; object-fit: contain; }
+  #reglas select { width: auto; flex: none; padding: 6px 8px; }
+  #reglas .monedas, #sugerencias .monedas { flex: none; color: var(--sol); font-weight: 800; font-size: 13px; min-width: 58px; text-align: right; }
+  #sugerencias li { cursor: pointer; border-radius: 10px; padding-left: 6px; }
+  #sugerencias li:hover { background: var(--panel2); }
+  .umbrales { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--borde); display: grid; gap: 8px; }
+  .umbrales label { display: flex; align-items: center; gap: 6px; margin: 0; color: var(--texto); font-size: 13px; }
+  .umbrales input { width: 70px; padding: 6px 8px; }
+  #guardadosCaja { margin-top: 10px; border-top: 1px solid var(--borde); padding-top: 10px; }
+  #guardadosCaja summary { cursor: pointer; font-weight: 800; color: var(--suave); }
+  #guardadosCaja .ayuda { margin: 6px 0 2px; }
+  #guardados video { flex: none; width: 40px; height: 71px; object-fit: cover; border-radius: 6px; background: #000; opacity: .8; }
+  #fondos video { flex: none; width: 40px; height: 71px; object-fit: cover; border-radius: 6px; background: #000; }
+  #fondos li.uso { background: rgba(255,214,10,.07); border-radius: 10px; }
+  #fondos li.oculto video, #fondos li.oculto .tit, #fondos li.oculto .num { opacity: .4; }
+  #fondos .ojo { font-size: 16px; padding: 4px 8px; }
+  #fondos li.oculto .ojo { background: transparent; border: 1px dashed var(--borde); }
+  .etiqueta { font-size: 11px; font-weight: 800; letter-spacing: .5px; color: var(--suave); border: 1px solid var(--borde); border-radius: 6px; padding: 1px 6px; margin-left: 6px; vertical-align: 2px; }
+  .enuso { color: var(--sol); font-weight: 800; font-size: 13px; padding: 0 6px; }
+  #descargando div { color: var(--sol); font-size: 13px; padding: 6px 0; }
+  .fondo-cmd { display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--borde); }
+  .fondo-cmd .check { display: flex; gap: 8px; align-items: center; margin: 0 0 8px; color: var(--texto); font-size: 14px; flex: 1 1 220px; }
+  .fondo-cmd .espera { width: 170px; }
+  .sesion-tiktok { align-items: center; }
+  .sesion-tiktok label { flex: 1; margin: 0; color: var(--suave); font-size: 13px; }
+  .sesion-tiktok select { width: auto; flex: none; }
+  .fondo-cmd .ancho-total { flex-basis: 100%; margin-top: -4px; }
+  code { background: var(--fondo); padding: 1px 6px; border-radius: 6px; color: var(--sol); }
+  #error { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--rojo); color: #fff; padding: 10px 18px; border-radius: 10px; font-weight: 700; display: none; z-index: 5; }
+
+  /* cuadro de confirmación propio (en vez del confirm() del navegador) */
+  #modal { position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; padding: 20px;
+           background: rgba(8, 10, 34, .6); backdrop-filter: blur(6px); opacity: 0; pointer-events: none; transition: opacity .18s; }
+  #modal.ver { opacity: 1; pointer-events: auto; }
+  #modal .caja { width: min(420px, 100%); background: var(--panel); border: 1px solid var(--borde); border-radius: 18px;
+                 padding: 22px 22px 18px; box-shadow: 0 24px 60px rgba(0,0,0,.5); transform: translateY(10px) scale(.97); transition: transform .18s; }
+  #modal.ver .caja { transform: none; }
+  #modal .icono-grande { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; font-size: 22px;
+                         background: rgba(255,93,108,.15); margin-bottom: 12px; }
+  #modal.normal .icono-grande { background: rgba(76,201,240,.15); }
+  #modal h3 { font-family: 'Fredoka', sans-serif; font-weight: 600; font-size: 20px; margin: 0 0 6px; }
+  #modal p { margin: 0; color: var(--suave); }
+  #modal .botones { display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px; }
+  #modal .aceptar { background: var(--rojo); color: #fff; }
+  #modal.normal .aceptar { background: var(--sol); color: var(--fondo); }
+  #modal button:focus-visible { outline: 2px solid var(--cielo); outline-offset: 2px; }
+
+  @media (max-width: 1180px) { main { grid-template-columns: 260px minmax(0, 1fr); } .col.tres { grid-column: 1 / -1; } }
+  @media (max-width: 760px) { main { grid-template-columns: 1fr; padding: 12px; } #vista { display: none; } .ajustes { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Radio <b>Almanach</b> · Admin</h1>
+  <div id="conexion"><i></i><span>conectando…</span></div>
+  <nav><a href="/" target="_blank">Overlay</a><a href="/simulador?silencio" target="_blank">Simulador</a></nav>
+</header>
+
+<main>
+  <div class="col">
+    <section id="vista">
+      <div class="marco"><iframe id="previa" title="Vista previa del overlay"></iframe></div>
+      <div class="pie"><span>Vista previa (sin sonido)</span><button class="icono" id="togglePrevia">Ocultar</button></div>
+    </section>
+  </div>
+
+  <div class="col">
+    <section id="ahora">
+      <h2>Sonando ahora <small id="estadoMusica"></small></h2>
+      <div class="titulo" id="titulo">—</div>
+      <div class="quien" id="quien"></div>
+      <div class="controles">
+        <button class="primario" id="pausa">⏸ Pausar</button>
+        <button id="saltar">⏭ Saltar</button>
+      </div>
+      <div class="cine">
+        <label for="cineSeg">🎬 Modo cine manual: ocultar los paneles para que se vea el video</label>
+        <div class="controles">
+          <input type="number" id="cineSeg" min="0" max="3600" value="8" title="Segundos; 0 = hasta que pulses Mostrar">
+          <span class="ayuda">segundos · 0 = hasta que pulses Mostrar</span>
+        </div>
+        <div class="controles">
+          <button id="cine">🎬 Ocultar paneles</button>
+          <button id="cineFin">👁 Mostrar paneles</button>
+          <span id="cineEstado" class="ayuda"></span>
+        </div>
+      </div>
+      <div class="letra-ctl">
+        <label>🎤 Letra <span id="letraEstado"></span></label>
+        <div class="controles">
+          <button class="icono" id="letraMenos" title="La letra sale antes">−0,5 s</button>
+          <span id="letraDesfase">0,0 s</span>
+          <button class="icono" id="letraMas" title="La letra sale después">+0,5 s</button>
+          <button class="icono" id="letraCero">Sin desfase</button>
+        </div>
+        <div class="ayuda">Si la letra va adelantada, pulsa +; si va atrasada, pulsa −.</div>
+      </div>
+      <div class="fondo-rapido">
+        <label for="fondoSel">🖼 Fondo</label>
+        <div class="controles">
+          <button class="icono" id="fondoAnt" title="Fondo anterior">◀</button>
+          <select id="fondoSel"></select>
+          <button class="icono" id="fondoSig" title="Fondo siguiente">▶</button>
+        </div>
+      </div>
+      <div class="volumen">🔊 <input type="range" id="volumen" min="0" max="100" step="5"><span id="volumenN">100</span></div>
+      <div class="cifras">
+        <div class="cifra"><b id="likes">0</b><span>likes hacia la meta</span></div>
+        <div class="cifra"><b id="enCola">0</b><span>en la cola</span></div>
+      </div>
+    </section>
+
+    <section>
+      <h2>Cola <small><button class="peligro icono" id="vaciar">Vaciar</button></small></h2>
+      <ul class="lista" id="cola"></ul>
+      <div class="fila">
+        <select id="poner"></select>
+        <button id="ponerBtn">＋ Poner en la cola</button>
+      </div>
+      <div class="fila"><input id="buscarYt" placeholder="Buscar en YouTube Music: canción - artista"><button id="buscarBtn">🔎 Buscar</button></div>
+      <ul class="lista" id="resultados"></ul>
+    </section>
+
+    <section>
+      <h2>Fondos <small id="fondosN"></small></h2>
+      <ul class="lista" id="fondos"></ul>
+      <details id="guardadosCaja" open>
+        <summary>📦 Guardados fuera de la lista <span id="guardadosN"></span></summary>
+        <p class="ayuda">Videos que están en la carpeta <code>fondo/</code> pero no en la lista (por ejemplo, los que quitaste con ✕). «↩ Volver a la lista» los devuelve.</p>
+        <ul class="lista" id="guardados"></ul>
+      </details>
+      <div id="descargando"></div>
+      <div class="fila"><input id="nuevoFondo" placeholder="Enlace de YouTube o TikTok del video (se descarga sin audio)"><button id="agregarFondo">＋ Agregar fondo</button></div>
+      <div class="fila sesion-tiktok">
+        <label for="cookiesNav">🔑 Si TikTok pide iniciar sesión, usar la de</label>
+        <select id="cookiesNav">
+          <option value="brave">Brave</option><option value="firefox">Firefox</option>
+          <option value="chrome">Chrome</option><option value="chromium">Chromium</option><option value="">Ninguno</option>
+        </select>
+      </div>
+      <div class="fondo-cmd">
+        <label class="check"><input type="checkbox" id="fondo_comando" data-ajuste> El público puede cambiarlo con <code>!fondo 2</code></label>
+        <div class="espera"><label for="fondo_espera">Espera entre cambios (s)</label><input type="number" id="fondo_espera" min="0" data-ajuste></div>
+        <div class="espera"><label for="fondo_auto_cada">Cambiar solo cada (s)</label><input type="number" id="fondo_auto_cada" min="0" step="30" data-ajuste></div>
+        <button id="guardarFondoCmd">Guardar</button>
+        <div class="ayuda ancho-total" id="fondoAuto"></div>
+      </div>
+    </section>
+
+    <section>
+      <h2>Regalos <small>qué hace cada uno</small></h2>
+      <ul class="lista" id="reglas"></ul>
+      <div class="fila"><input id="buscarRegalo" placeholder="Agregar un regalo: escribe su nombre (Galaxia, León, Corazón…)" autocomplete="off"></div>
+      <ul class="lista" id="sugerencias"></ul>
+      <div class="umbrales">
+        <div class="ayuda">Regalos <b>sin regla</b> actúan según cuántas monedas valen en total:</div>
+        <div class="controles">
+          <label>Sube un puesto desde <input type="number" id="u_subir" min="1"></label>
+          <label>Primera desde <input type="number" id="u_primera" min="1"></label>
+          <label>Suena YA desde <input type="number" id="u_ya" min="1"></label>
+          <button id="guardarUmbrales">Guardar</button>
+        </div>
+        <div class="ayuda">Los regalos que mueven canciones solo valen si quien regala <b>ya pidió</b> su canción: primero <code>!play</code>, después el regalo.</div>
+      </div>
+    </section>
+
+    <section>
+      <h2>Anuncio en pantalla</h2>
+      <input id="anuncio" placeholder="Ej: ¡Gracias por estar aquí! Pide tu canción con !pedir" maxlength="120">
+      <div class="fila"><input id="anuncioSub" placeholder="Segunda línea (opcional)" maxlength="120"><button class="primario" id="anunciar">📣 Mostrar</button></div>
+    </section>
+
+    <section>
+      <h2>Top del live <small><button class="peligro icono" id="reiniciarTop">Reiniciar</button></small></h2>
+      <ul class="lista" id="top"></ul>
+    </section>
+  </div>
+
+  <div class="col tres">
+    <section>
+      <h2>Ajustes <small>se guardan en config.json</small></h2>
+      <div class="ajustes">
+        <div><label for="cine_cada">Modo cine cada (s)</label><input type="number" id="cine_cada" min="0" data-ajuste><div class="ayuda">0 lo apaga</div></div>
+        <div><label for="cine_dura">Modo cine dura (s)</label><input type="number" id="cine_dura" min="1" data-ajuste></div>
+        <div><label for="meta_likes">Meta de likes</label><input type="number" id="meta_likes" min="10" data-ajuste></div>
+        <div><label for="max_por_persona">Canciones por persona</label><input type="number" id="max_por_persona" min="1" data-ajuste></div>
+        <label class="check ancho"><input type="checkbox" id="mostrar_letra" data-ajuste> Mostrar la letra sincronizada de las canciones pedidas con <code>!play</code> (de lrclib.net)</label>
+        <label class="check ancho"><input type="checkbox" id="radio_auto" data-ajuste> Con la cola vacía, seguir con la radio de YouTube Music de la última canción pedida (si no, suena el catálogo)</label>
+        <label class="check ancho"><input type="checkbox" id="play_comando" data-ajuste> El público puede pedir cualquier canción con <code>!play canción</code> o <code>!play canción - artista</code> (busca en YouTube Music)</label>
+        <label class="check ancho"><input type="checkbox" id="mostrar_catalogo" data-ajuste> Mostrar el catálogo en pantalla (cada minuto y con !lista)</label>
+      </div>
+      <div class="guardar"><button class="primario" id="guardar">Guardar ajustes</button><span id="guardado">Guardado ✓</span></div>
+      <div class="fila"><button class="peligro" id="reiniciarLikes">Reiniciar barra de likes</button></div>
+    </section>
+
+    <section>
+      <h2>Catálogo <small id="catalogoN"></small></h2>
+      <ul class="lista" id="catalogo"></ul>
+      <div id="agregarCancion">
+        <div class="fila"><input id="nuevoTitulo" placeholder="Título · Artista"></div>
+        <div class="fila"><input id="nuevoEnlace" placeholder="https://music.youtube.com/watch?v=…"><button id="agregar">＋ Agregar</button></div>
+      </div>
+    </section>
+
+    <section>
+      <h2>Actividad</h2>
+      <ul class="lista" id="actividad"></ul>
+    </section>
+  </div>
+</main>
+<div id="error"></div>
+<div id="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitulo">
+  <div class="caja">
+    <div class="icono-grande" id="modalIcono">🗑</div>
+    <h3 id="modalTitulo"></h3>
+    <p id="modalTexto"></p>
+    <div class="botones"><button id="modalNo">Cancelar</button><button class="aceptar" id="modalSi">Aceptar</button></div>
+  </div>
+</div>
+
+<script>
+const $ = s => document.querySelector(s);
+const esc = t => String(t ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+let ws, e = {}, ajustesTocados = false, volumenTocando = false;
+
+// confirmar({ titulo, texto, aceptar, icono, peligro }) → Promise<boolean>. Esc o clic fuera cancela; Enter acepta.
+function confirmar({ titulo, texto = '', aceptar = 'Aceptar', icono = '🗑', peligro = true }) {
+  const m = $('#modal');
+  $('#modalTitulo').textContent = titulo;
+  $('#modalTexto').textContent = texto;
+  $('#modalTexto').style.display = texto ? '' : 'none';
+  $('#modalIcono').textContent = icono;
+  $('#modalSi').textContent = aceptar;
+  m.classList.toggle('normal', !peligro);
+  m.classList.add('ver');
+  const anterior = document.activeElement;
+  setTimeout(() => $('#modalSi').focus(), 30);
+  return new Promise(resolver => {
+    const cerrar = valor => {
+      m.classList.remove('ver');
+      $('#modalSi').onclick = $('#modalNo').onclick = m.onclick = document.onkeydown = null;
+      if (anterior && anterior.focus) anterior.focus();
+      resolver(valor);
+    };
+    $('#modalSi').onclick = () => cerrar(true);
+    $('#modalNo').onclick = () => cerrar(false);
+    m.onclick = ev => { if (ev.target === m) cerrar(false); };
+    document.onkeydown = ev => { if (ev.key === 'Escape') cerrar(false); if (ev.key === 'Enter') { ev.preventDefault(); cerrar(true); } };
+  });
+}
+
+function conectar() {
+  ws = new WebSocket(`ws://${location.host}/ws`);
+  ws.onopen = () => $('#conexion').classList.add('ok');
+  ws.onmessage = m => {
+    const d = JSON.parse(m.data);
+    if (d.tipo === 'estado') pintar(d);
+    else if (d.tipo === 'admin_error') error(d.texto);
+    else if (d.tipo === 'resultados') pintarResultados(d.lista);
+  };
+  ws.onclose = () => { $('#conexion').classList.remove('ok'); $('#conexion span').textContent = 'sin conexión con el bot…'; setTimeout(conectar, 2000); };
+}
+const admin = (accion, extra = {}) => ws && ws.readyState === 1 && ws.send(JSON.stringify({ tipo: 'admin', accion, ...extra }));
+
+let tError;
+function error(texto) {
+  $('#error').textContent = texto; $('#error').style.display = 'block';
+  clearTimeout(tError);  // los mensajes largos se quedan más tiempo para alcanzar a leerlos
+  tError = setTimeout(() => $('#error').style.display = 'none', Math.min(12000, 3500 + texto.length * 45));
+}
+
+let versionVista = 0;
+function pintar(d) {
+  if (versionVista && d.version && d.version !== versionVista) return location.reload(); // se actualizó la página
+  versionVista = d.version;
+  if (!e.tipo && d.cine_dura) $('#cineSeg').value = d.cine_dura;
+  e = d;
+  $('#conexion span').textContent = d.conexion;
+  const s = d.sonando;
+  $('#titulo').textContent = s ? s.titulo : '—';
+  $('#quien').innerHTML = s ? (s.pidio ? `Pedida por <b>${esc(s.pidio)}</b>`
+    : s.recomendada_de ? `📻 Radio de YouTube Music, al estilo de <b>${esc(s.recomendada_de)}</b>` : 'Relleno del catálogo (nadie la pidió)') : '';
+  $('#estadoMusica').textContent = d.pausado ? '⏸ en pausa' : '▶ sonando';
+  $('#pausa').textContent = d.pausado ? '▶ Reanudar' : '⏸ Pausar';
+  if (!volumenTocando) { $('#volumen').value = d.volumen; $('#volumenN').textContent = d.volumen; }
+  $('#likes').textContent = `${d.likes}/${d.meta_likes}`;
+  $('#enCola').textContent = d.en_cola;
+
+  $('#cola').innerHTML = d.cola_completa.length ? d.cola_completa.map((p, i) => `
+    <li class="${p.prioridad ? 'prio' : ''}"><span class="num">${p.n}</span>
+      <span class="tit">${esc(p.titulo)}<small>${p.prioridad ? '⚡ ' : ''}${esc(p.pidio)}</small></span>
+      ${i ? `<button class="icono" title="Pasar al frente" data-subir="${p.id}">⬆</button>` : ''}
+      <button class="icono peligro" title="Quitar" data-quitar="${p.id}">✕</button></li>`).join('')
+    : '<li class="vacio">Nadie ha pedido nada todavía.</li>';
+
+  const sel = $('#poner').value;
+  $('#poner').innerHTML = d.catalogo.map(c => `<option value="${c.n}">${c.n}. ${esc(c.titulo)}</option>`).join('');
+  if (sel) $('#poner').value = sel;
+
+  $('#top').innerHTML = d.top.length ? d.top.map((t, i) => `<li><span class="num">${['🥇', '🥈', '🥉'][i]}</span><span class="tit">${esc(t.nombre)}</span><b>${t.diamantes} 💎</b></li>`).join('')
+    : '<li class="vacio">Todavía no hay regalos.</li>';
+
+  const yt = d.fuente === 'youtube';
+  $('#catalogoN').textContent = `${d.catalogo.length} canciones · ${yt ? 'YouTube' : 'archivos mp3'}`;
+  $('#catalogo').innerHTML = d.catalogo.map(c => `<li><span class="num">${c.n}</span><span class="tit">${esc(c.titulo)}</span>
+    ${yt ? `<button class="icono peligro" title="Quitar del catálogo" data-borrar="${esc(c.yt)}">✕</button>` : ''}</li>`).join('');
+  $('#agregarCancion').style.display = yt ? '' : 'none';
+
+  $('#actividad').innerHTML = d.actividad.length ? d.actividad.map(a => `<li><time>${a.hora}</time>${esc(a.texto)}</li>`).join('')
+    : '<li class="vacio">Aquí aparecen pedidos, regalos y lo que hagas desde este panel.</li>';
+
+  if (d.cine_manual) { clearInterval(cuentaCine); $('#cineEstado').textContent = 'ocultos hasta que pulses Mostrar'; }
+  else if ($('#cineEstado').textContent.startsWith('ocultos hasta')) $('#cineEstado').textContent = '';
+  const vistos = new Map([...document.querySelectorAll('#fondos video, #guardados video')].map(v => [v.dataset.src, v]));
+  const ocultos = d.fondos.filter(f => f.oculto).length;
+  $('#fondosN').textContent = `${d.fondos.length} videos${ocultos ? ` · ${ocultos} oculto${ocultos > 1 ? 's' : ''}` : ''}`;
+  $('#fondoSel').innerHTML = d.fondos.map(f => `<option value="${f.n}">${f.publico ? f.publico + '. ' : '🙈 '}${esc(f.nombre)}</option>`).join('');
+  const actual = d.fondos.find(f => f.archivo === d.fondo);
+  if (actual) $('#fondoSel').value = actual.n;
+  $('#fondos').innerHTML = d.fondos.map(f => {
+    const uso = f.archivo === d.fondo;
+    const yt = /youtu/.test(f.archivo);
+    return `<li class="${uso ? 'uso' : ''} ${f.oculto ? 'oculto' : ''}">
+      ${yt ? '<span class="num">▶</span>' : `<video muted loop playsinline preload="metadata" data-src="${esc(f.archivo)}"></video>`}
+      <span class="num" title="${f.publico ? `En el chat: !fondo ${f.publico}` : 'Oculto: no sale con !fondo'}">${f.publico || '–'}</span>
+      <span class="tit">${esc(f.nombre)}${f.oculto ? '<span class="etiqueta">OCULTO</span>' : ''}<small>${f.origen ? `<a href="${esc(f.origen)}" target="_blank" rel="noopener" style="color:inherit">${esc(f.origen.replace('https://www.', ''))}</a>` : esc(f.archivo)}</small></span>
+      <button class="icono ojo" data-ver="${f.n}" data-visible="${f.oculto ? 1 : 0}" title="${f.oculto ? 'Mostrar: vuelve a salir con !fondo' : 'Ocultar: no sale con !fondo, pero lo puedes usar desde aquí'}" aria-label="${f.oculto ? 'Mostrar fondo' : 'Ocultar fondo'}">${f.oculto ? '🙈' : '👁'}</button>
+      ${uso ? '<span class="enuso">EN USO</span>' : `<button class="icono" data-usar="${f.n}">Usar</button><button class="icono peligro" title="Quitar de la lista" data-quitarfondo="${f.n}">✕</button>`}
+    </li>`;
+  }).join('');
+  const guardados = d.fondos_guardados || [];
+  $('#guardadosN').textContent = `(${guardados.length})`;
+  $('#guardadosCaja').style.display = guardados.length ? '' : 'none';
+  $('#guardados').innerHTML = guardados.map(g => `<li>
+      <video muted loop playsinline preload="metadata" data-src="${esc(g.archivo)}"></video>
+      <span class="tit">${g.nombre ? esc(g.nombre) : `<i>Sin nombre</i> · ${esc(g.archivo.replace('/fondo/', ''))}`}<small>${g.origen ? `<a href="${esc(g.origen)}" target="_blank" rel="noopener" style="color:inherit">${esc(g.origen.replace('https://www.', ''))}</a>` : esc(g.archivo)}</small></span>
+      <button class="icono" data-restaurar="${esc(g.archivo)}">↩ Volver a la lista</button>
+    </li>`).join('');
+  // miniaturas animadas: se reutiliza el video ya cargado para que no parpadee en cada actualización
+  document.querySelectorAll('#fondos video, #guardados video').forEach(v => {
+    const viejo = vistos.get(v.dataset.src);
+    if (viejo) v.replaceWith(viejo); else { v.src = v.dataset.src + '#t=0.5'; v.play().catch(() => {}); }
+  });
+  $('#descargando').innerHTML = d.descargando.map(u => `<div>⏳ Descargando ${esc(u)}… puede tardar un minuto</div>`).join('');
+
+  const le = $('#letraEstado');
+  le.textContent = { encontrada: '· encontrada', 'sin letra': '· no hay letra sincronizada', buscando: '· buscando…' }[d.letra] || '· solo con !play';
+  le.className = { encontrada: 'si', buscando: 'busca' }[d.letra] || 'no';
+  if (d.mostrar_letra === false) { le.textContent = '· apagada en Ajustes'; le.className = 'no'; }
+  $('#letraDesfase').textContent = `${d.letra_desfase > 0 ? '+' : ''}${(+d.letra_desfase || 0).toFixed(1).replace('.', ',')} s`;
+  pintarReglas(d);
+  if (document.activeElement !== $('#cookiesNav')) $('#cookiesNav').value = d.cookies_navegador ?? 'brave';
+  if (!ajustesTocados) llenarAjustes();
+}
+$('#cookiesNav').onchange = () => admin('ajustes', { valores: { cookies_navegador: $('#cookiesNav').value } });
+
+// ---- regalos ----
+const ACCIONES_REGALO = { nada: 'Solo agradecer', subir: 'Su canción sube un puesto', primera: 'Su canción pasa a ser la primera', ya: 'Su canción suena YA', saltar: 'Salta la canción que suena' };
+let reglasTocadas = false;
+function pintarReglas(d) {
+  if (document.activeElement && document.activeElement.closest('#reglas')) return; // no pisar lo que se está eligiendo
+  $('#reglas').innerHTML = (d.regalos_reglas || []).map(r => `<li data-id="${r.id}">
+      <img src="${esc(r.imagen)}" alt=""><span class="tit">${esc(r.nombre)}<small>ID ${r.id}</small></span>
+      <span class="monedas">${r.monedas} 🪙</span>
+      <select data-campo="accion" aria-label="Qué hace">${Object.entries(ACCIONES_REGALO).map(([k, v]) => `<option value="${k}" ${k === r.accion ? 'selected' : ''}>${v}</option>`).join('')}</select>
+      <select data-campo="animacion" aria-label="Animación"><option value="">Animación normal</option><option value="quiereme" ${r.animacion === 'quiereme' ? 'selected' : ''}>💖 Corazones (Quiéreme)</option></select>
+      <button class="icono peligro" data-quitar-regla="${r.id}" title="Quitar regla">✕</button></li>`).join('')
+    || '<li class="vacio">Sin reglas: todos los regalos actúan según su valor.</li>';
+  const u = d.regalo_umbrales || {};
+  if (!reglasTocadas) { $('#u_subir').value = u.subir; $('#u_primera').value = u.primera; $('#u_ya').value = u.ya; }
+}
+$('#reglas').onchange = ev => {
+  const li = ev.target.closest('li[data-id]'); if (!li) return;
+  admin('regla_regalo', { id: +li.dataset.id, efecto: li.querySelector('[data-campo=accion]').value, animacion: li.querySelector('[data-campo=animacion]').value });
+  ev.target.blur();
+};
+$('#reglas').onclick = async ev => {
+  const b = ev.target.closest('[data-quitar-regla]'); if (!b) return;
+  const r = (e.regalos_reglas || []).find(x => x.id === +b.dataset.quitarRegla);
+  if (await confirmar({ titulo: `¿Quitar la regla de «${r ? r.nombre : 'este regalo'}»?`, texto: 'El regalo seguirá funcionando, pero según su valor en monedas.', aceptar: 'Quitar regla', icono: '🎁' }))
+    admin('regla_regalo', { id: +b.dataset.quitarRegla, quitar: true });
+};
+let catalogoRegalos = null;
+$('#buscarRegalo').oninput = async () => {
+  catalogoRegalos = catalogoRegalos || await fetch('/regalos.json').then(r => r.json()).catch(() => []);
+  const q = $('#buscarRegalo').value.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const ya = new Set((e.regalos_reglas || []).map(r => r.id));
+  const lista = q.length < 2 ? [] : catalogoRegalos.filter(r => !ya.has(r.id) &&
+    (r.nombre.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').includes(q) || String(r.id) === q)).slice(0, 8);
+  $('#sugerencias').innerHTML = lista.map(r => `<li data-agregar="${r.id}"><img src="${esc(r.imagen)}" alt=""><span class="tit">${esc(r.nombre)}<small>ID ${r.id}</small></span><span class="monedas">${r.monedas} 🪙</span></li>`).join('');
+};
+$('#sugerencias').onclick = ev => {
+  const li = ev.target.closest('[data-agregar]'); if (!li) return;
+  admin('regla_regalo', { id: +li.dataset.agregar, efecto: 'nada' });
+  $('#buscarRegalo').value = ''; $('#sugerencias').innerHTML = '';
+};
+['#u_subir', '#u_primera', '#u_ya'].forEach(s => $(s).addEventListener('input', () => reglasTocadas = true));
+$('#guardarUmbrales').onclick = () => {
+  admin('umbrales', { subir: +$('#u_subir').value, primera: +$('#u_primera').value, ya: +$('#u_ya').value });
+  reglasTocadas = false;
+};
+
+function llenarAjustes() {
+  for (const el of document.querySelectorAll('[data-ajuste]')) {
+    if (el.type === 'checkbox') el.checked = e[el.id] !== false;
+    else el.value = e[el.id] ?? '';
+  }
+}
+
+// ---- acciones ----
+$('#pausa').onclick = () => admin('pausa', { valor: !e.pausado });
+$('#saltar').onclick = () => admin('saltar');
+$('#cine').onclick = () => {
+  const seg = Math.max(0, Math.round(+$('#cineSeg').value || 0));
+  admin('cine', { segundos: seg });
+  if (seg) avisoCine(seg);
+};
+$('#cineFin').onclick = () => { clearInterval(cuentaCine); $('#cineEstado').textContent = ''; admin('cine_fin'); };
+let cuentaCine;
+function avisoCine(seg) { // cuenta regresiva solo informativa; quien manda el tiempo es el overlay
+  clearInterval(cuentaCine);
+  const fin = Date.now() + seg * 1000;
+  const tic = () => {
+    const quedan = Math.ceil((fin - Date.now()) / 1000);
+    $('#cineEstado').textContent = quedan > 0 ? `ocultos · vuelven en ${quedan} s` : '';
+    if (quedan <= 0) clearInterval(cuentaCine);
+  };
+  tic(); cuentaCine = setInterval(tic, 500);
+}
+$('#vaciar').onclick = async () => {
+  if (!e.cola_completa.length) return;
+  const n = e.cola_completa.length;
+  if (await confirmar({ titulo: '¿Vaciar la cola?', texto: `Se quitan ${n === 1 ? 'la canción pedida' : `las ${n} canciones pedidas`}. La que suena ahora sigue.`, aceptar: 'Vaciar cola' })) admin('vaciar');
+};
+$('#ponerBtn').onclick = () => admin('poner', { n: +$('#poner').value });
+$('#reiniciarTop').onclick = async () => {
+  if (await confirmar({ titulo: '¿Reiniciar el top del live?', texto: 'Se borran los diamantes acumulados de todos. No se puede deshacer.', aceptar: 'Reiniciar', icono: '🏆' })) admin('reiniciar_top');
+};
+$('#reiniciarLikes').onclick = () => admin('reiniciar_likes');
+
+// desfase de la letra: positivo = la letra sale después
+const moverLetra = paso => admin('ajustes', { valores: { letra_desfase: paso === null ? 0 : Math.round(((+e.letra_desfase || 0) + paso) * 10) / 10 } });
+$('#letraMenos').onclick = () => moverLetra(-0.5);
+$('#letraMas').onclick = () => moverLetra(0.5);
+$('#letraCero').onclick = () => moverLetra(null);
+
+// control rápido: el selector y ◀ ▶ ponen el fondo al instante
+$('#fondoSel').onchange = () => admin('usar_fondo', { n: +$('#fondoSel').value });
+const moverFondo = paso => {
+  const total = e.fondos.length; if (!total) return;
+  const i = (e.fondos.findIndex(f => f.archivo === e.fondo) + paso + total) % total;
+  admin('usar_fondo', { n: i + 1 });
+};
+$('#fondoAnt').onclick = () => moverFondo(-1);
+$('#fondoSig').onclick = () => moverFondo(1);
+
+// ---- buscar en YouTube Music ----
+function pintarResultados(lista) {
+  $('#buscarBtn').disabled = false; $('#buscarBtn').textContent = '🔎 Buscar';
+  $('#resultados').innerHTML = lista.length ? lista.map(r => `<li><span class="num">♪</span>
+      <span class="tit">${esc(r.titulo)}<small><a href="https://music.youtube.com/watch?v=${esc(r.yt)}" target="_blank" rel="noopener" style="color:inherit">${esc(r.yt)}</a></small></span>
+      <button class="icono" data-yt="${esc(r.yt)}" data-titulo="${esc(r.titulo)}">＋ Poner</button></li>`).join('')
+    : '<li class="vacio">Sin resultados.</li>';
+}
+$('#buscarBtn').onclick = () => {
+  const q = $('#buscarYt').value.trim(); if (!q) return error('Escribe qué buscar');
+  $('#buscarBtn').disabled = true; $('#buscarBtn').textContent = 'Buscando…';
+  admin('buscar', { consulta: q });
+};
+$('#buscarYt').onkeydown = ev => ev.key === 'Enter' && $('#buscarBtn').click();
+$('#resultados').onclick = ev => {
+  const b = ev.target.closest('[data-yt]'); if (!b) return;
+  admin('poner_yt', { yt: b.dataset.yt, titulo: b.dataset.titulo });
+  b.textContent = '✓ En la cola'; b.disabled = true;
+};
+
+$('#fondos').onclick = async ev => {
+  const b = ev.target.closest('button'); if (!b) return;
+  if (b.dataset.usar) admin('usar_fondo', { n: +b.dataset.usar });
+  if (b.dataset.ver) admin('ver_fondo', { n: +b.dataset.ver, visible: b.dataset.visible === '1' });
+  if (b.dataset.quitarfondo) {
+    const f = e.fondos.find(x => x.n === +b.dataset.quitarfondo);
+    if (await confirmar({ titulo: `¿Quitar «${f ? f.nombre : 'este fondo'}»?`, texto: 'Sale de la lista de fondos. El video sigue guardado en la carpeta fondo/ por si lo quieres volver a agregar.', aceptar: 'Quitar fondo', icono: '🖼' }))
+      admin('quitar_fondo', { n: +b.dataset.quitarfondo });
+  }
+};
+$('#guardados').onclick = ev => {
+  const b = ev.target.closest('[data-restaurar]'); if (!b) return;
+  b.disabled = true; b.textContent = 'Volviendo…';
+  admin('restaurar_fondo', { archivo: b.dataset.restaurar });
+};
+$('#agregarFondo').onclick = () => {
+  if (!$('#nuevoFondo').value.trim()) return error('Pega el enlace de YouTube o de TikTok');
+  admin('agregar_fondo', { enlace: $('#nuevoFondo').value.trim() });
+  $('#nuevoFondo').value = '';
+};
+// cuenta regresiva del cambio automático de fondo (el bot manda cuándo se puso el actual)
+setInterval(() => {
+  if (!e.tipo) return;
+  const cada = e.fondo_auto_cada, visibles = (e.fondos || []).filter(f => !f.oculto).length;
+  let texto = '🔄 Cambio automático apagado (pon un tiempo mayor que 0).';
+  if (cada > 0 && visibles < 2) texto = '🔄 El cambio automático necesita al menos 2 fondos visibles.';
+  else if (cada > 0) {
+    const quedan = Math.max(0, Math.ceil(e.fondo_desde + cada - Date.now() / 1000));
+    texto = `🔄 Si nadie lo cambia, pasa solo al siguiente en ${Math.floor(quedan / 60)}:${String(quedan % 60).padStart(2, '0')}`;
+  }
+  $('#fondoAuto').textContent = texto;
+}, 1000);
+
+$('#guardarFondoCmd').onclick = () => {
+  admin('ajustes', { valores: { fondo_comando: $('#fondo_comando').checked, fondo_espera: Math.max(0, +$('#fondo_espera').value || 0),
+                                fondo_auto_cada: Math.max(0, +$('#fondo_auto_cada').value || 0) } });
+  ajustesTocados = false;
+};
+
+$('#volumen').oninput = () => { volumenTocando = true; $('#volumenN').textContent = $('#volumen').value; };
+$('#volumen').onchange = () => { admin('ajustes', { valores: { volumen: +$('#volumen').value } }); volumenTocando = false; };
+
+$('#cola').onclick = ev => {
+  const b = ev.target.closest('button'); if (!b) return;
+  if (b.dataset.subir) admin('subir', { id: +b.dataset.subir });
+  if (b.dataset.quitar) admin('quitar', { id: +b.dataset.quitar });
+};
+$('#catalogo').onclick = ev => {
+  const b = ev.target.closest('[data-borrar]');
+  if (!b) return;
+  const c = e.catalogo.find(x => x.yt === b.dataset.borrar);
+  confirmar({ titulo: `¿Quitar «${c ? c.titulo : 'esta canción'}» del catálogo?`, texto: 'Ya no se podrá pedir con !pedir. Puedes volver a agregarla con su enlace.', aceptar: 'Quitar canción', icono: '🎵' })
+    .then(si => si && admin('quitar_cancion', { yt: b.dataset.borrar }));
+};
+$('#agregar').onclick = () => {
+  admin('agregar_cancion', { titulo: $('#nuevoTitulo').value, enlace: $('#nuevoEnlace').value });
+  $('#nuevoTitulo').value = ''; $('#nuevoEnlace').value = '';
+};
+$('#anunciar').onclick = () => {
+  if (!$('#anuncio').value.trim()) return error('Escribe el anuncio');
+  admin('anuncio', { texto: $('#anuncio').value, sub: $('#anuncioSub').value });
+  $('#anuncio').value = ''; $('#anuncioSub').value = '';
+};
+$('#anuncio').onkeydown = ev => ev.key === 'Enter' && $('#anunciar').click();
+
+document.querySelectorAll('[data-ajuste]').forEach(el => el.addEventListener('input', () => ajustesTocados = true));
+$('#guardar').onclick = () => {
+  const valores = {};
+  for (const el of document.querySelectorAll('[data-ajuste]')) {
+    if (el.type === 'checkbox') valores[el.id] = el.checked;
+    else if (el.type === 'number') { if (el.value === '') return error(`Falta un valor en «${el.labels[0].textContent}»`); valores[el.id] = +el.value; }
+    else valores[el.id] = el.value.trim();
+  }
+  admin('ajustes', { valores });
+  ajustesTocados = false;
+  $('#guardado').style.opacity = 1; setTimeout(() => $('#guardado').style.opacity = 0, 2000);
+};
+
+// ---- vista previa ----
+let previa = true;
+try { previa = localStorage.getItem('adminPrevia') !== 'no'; } catch (err) {}
+function ponerPrevia() {
+  $('#previa').src = previa ? '/?silencio' : 'about:blank';
+  $('#togglePrevia').textContent = previa ? 'Ocultar' : 'Mostrar';
+}
+$('#togglePrevia').onclick = () => { previa = !previa; try { localStorage.setItem('adminPrevia', previa ? 'si' : 'no'); } catch (err) {} ponerPrevia(); };
+ponerPrevia();
+conectar();
+</script>
+</body>
+</html>

@@ -1,0 +1,757 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Radio Almanach</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --indigo: #1B1F5E; --medio: #2C3290; --cielo: #4CC9F0; --sol: #FFD60A;
+    --naranja: #FF8C42; --morado: #7B2CBF; --blanco: #F6F7FF;
+    --vidrio: rgba(27, 31, 94, .42); --borde: rgba(255, 255, 255, .18);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: var(--indigo); }
+  body { font-family: 'Nunito', sans-serif; color: var(--blanco); }
+
+  #escenario {
+    position: absolute; left: 50%; top: 50%; width: 1080px; height: 1920px;
+    transform-origin: center; overflow: hidden; background: var(--indigo);
+  }
+  #fondo, #estrellas, #velo { position: absolute; inset: 0; width: 100%; height: 100%; }
+  #fondo { object-fit: cover; transition: opacity .5s ease; }
+  #fondo.cambiando { opacity: 0; }
+  /* fondo desde YouTube: el iframe 16:9 se agranda hasta cubrir el escenario vertical */
+  #fondoyt { position: absolute; inset: 0; overflow: hidden; display: none; pointer-events: none; }
+  #fondoyt iframe { position: absolute; top: 0; left: 50%; width: 3414px; height: 1920px; transform: translateX(-50%); border: 0; }
+  #velo { background: linear-gradient(180deg, rgba(27,31,94,.3) 0%, rgba(27,31,94,0) 30%, rgba(27,31,94,0) 70%, rgba(27,31,94,.4) 100%); }
+  /* con un video de fondo propio las estrellas casi no se ven, para no taparlo */
+  #escenario.video-propio #estrellas { opacity: .25; }
+
+  /* modo cine: cada `cine_cada` s los paneles se apartan `cine_dura` s para que el video se vea entero.
+     Los avisos, regalos y el catálogo no están aquí: siguen apareciendo encima. */
+  #cabecera, #conexion, #sonando, #pista, #likes, #top, #eq, #velo, #estrellas { transition: opacity .8s ease; }
+  #escenario.cine :is(#cabecera, #conexion, #sonando, #cola, #likes, #top, #eq, #velo, #estrellas) { opacity: 0 !important; }
+
+  .vidrio { background: var(--vidrio); border: 2px solid var(--borde); border-radius: 36px; backdrop-filter: blur(6px);
+            text-shadow: 0 2px 8px rgba(0,0,0,.55); }
+  .titulo { font-family: 'Fredoka', sans-serif; }
+
+  /* cabecera */
+  #cabecera { position: absolute; top: 140px; left: 60px; right: 60px; display: flex; align-items: center; justify-content: space-between; }
+  #marca { font-family: 'Fredoka'; font-weight: 700; font-size: 34px; letter-spacing: 4px; }
+  #marca b { color: var(--sol); }
+  #envivo { display: flex; align-items: center; gap: 12px; font-family: 'Fredoka'; font-weight: 600; font-size: 30px;
+            background: var(--naranja); color: var(--indigo); padding: 10px 26px; border-radius: 999px; }
+  #envivo i { width: 16px; height: 16px; border-radius: 50%; background: var(--indigo); animation: latido 1.2s infinite; }
+  #conexion { position: absolute; top: 200px; right: 60px; font-size: 20px; opacity: .6; }
+  @keyframes latido { 50% { transform: scale(.55); opacity: .5; } }
+
+  /* sonando ahora */
+  #sonando { position: absolute; top: 250px; left: 60px; right: 60px; height: 300px; padding: 36px 40px; display: flex; gap: 36px; align-items: center; }
+  #disco { flex: none; width: 220px; height: 220px; border-radius: 50%; position: relative;
+           background: repeating-radial-gradient(circle, #14173f 0 6px, #1f2363 6px 8px);
+           box-shadow: 0 0 0 6px rgba(76,201,240,.35), 0 0 60px rgba(76,201,240,.45); animation: girar 6s linear infinite; }
+  #disco img { position: absolute; inset: 40px; width: 140px; height: 140px; object-fit: contain; border-radius: 50%;
+               background: radial-gradient(circle, var(--sol), var(--naranja)); padding: 14px; }
+  #disco.pausa { animation-play-state: paused; }
+  /* reproductor de YouTube: visible y de 220×220 (YouTube pide al menos 200×200) */
+  #ytcaja { flex: none; width: 220px; height: 220px; border-radius: 24px; overflow: hidden; background: #000; display: none;
+            box-shadow: 0 0 0 6px rgba(255,214,10,.35), 0 0 60px rgba(255,214,10,.35); }
+  #sonando.youtube #disco { display: none; }
+  #sonando.youtube #ytcaja { display: block; }
+  @keyframes girar { to { transform: rotate(360deg); } }
+  #info { flex: 1; min-width: 0; }
+  #etiqueta { font-family: 'Fredoka'; font-weight: 600; font-size: 26px; color: var(--cielo); letter-spacing: 3px; }
+  #cancion { font-family: 'Fredoka'; font-weight: 700; font-size: 42px; line-height: 1.1; margin: 10px 0 14px;
+             display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  #pidio { font-size: 30px; font-weight: 700; opacity: .9; }
+  #pidio b { color: var(--sol); }
+  #barra { margin-top: 20px; height: 14px; border-radius: 99px; background: rgba(255,255,255,.15); overflow: hidden; }
+  #progreso { height: 100%; width: 0; background: linear-gradient(90deg, var(--cielo), var(--sol)); border-radius: 99px; }
+
+  /* cola */
+  #cola { position: absolute; top: 580px; left: 60px; right: 60px; height: 190px; padding: 30px 40px; overflow: hidden; }
+  #cola h2 { font-family: 'Fredoka'; font-weight: 600; font-size: 30px; color: var(--cielo); letter-spacing: 3px; margin-bottom: 14px; display: flex; justify-content: space-between; }
+  #cola h2 span { color: var(--blanco); opacity: .6; letter-spacing: 0; }
+  #filas li { list-style: none; display: flex; align-items: center; gap: 18px; font-size: 30px; font-weight: 700;
+              padding: 9px 0; border-bottom: 1px solid rgba(255,255,255,.08); animation: entra .5s ease-out both; }
+  #filas li .num { flex: none; width: 46px; height: 46px; border-radius: 14px; display: grid; place-items: center; background: var(--medio); font-family: 'Fredoka'; }
+  #filas li .tit { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #filas li .quien { flex: none; color: var(--sol); font-size: 24px; max-width: 280px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #filas li.prio .num { background: var(--sol); color: var(--indigo); }
+  #filas li.prio .tit::before { content: '⚡ '; }
+  #vacia { font-size: 28px; opacity: .85; padding-top: 4px; text-align: center; line-height: 1.5; }
+  #cola { transition: height .5s, opacity .8s ease; }
+  @keyframes entra { from { opacity: 0; transform: translateX(-40px); } }
+
+  /* cómo pedir */
+  #pista { position: absolute; top: 970px; left: 60px; right: 60px; height: 120px; display: flex; align-items: center; justify-content: center;
+           border-radius: 30px; background: rgba(15, 18, 56, .55); font-family: 'Fredoka'; font-weight: 600; font-size: 40px; text-align: center; padding: 0 30px; }
+  /* el degradado va aparte para poder desvanecerlo: en modo cine la barra sigue a la vista, pero compacta y translúcida */
+  #pista::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit;
+                   background: linear-gradient(90deg, var(--morado), var(--medio)); transition: opacity .8s ease; }
+  /* en modo cine sube arriba (debajo del perfil y los espectadores de TikTok); no se desliza por encima de la letra:
+     se desvanece y reaparece en su nuevo sitio (las animaciones cambian de nombre para reiniciarse en cada cambio) */
+  #pista { animation: pistaAparece .7s ease both; }
+  #escenario.cine #pista { top: 230px; transform: none; animation-name: pistaArriba; left: 150px; right: 150px; height: 84px; font-size: 30px;
+                           background: rgba(15, 18, 56, .32); backdrop-filter: blur(18px) saturate(1.3);
+                           box-shadow: inset 0 0 0 2px rgba(255,255,255,.16), 0 12px 34px rgba(0,0,0,.3); }
+  #escenario.cine #pista::before { opacity: 0; }
+  #pista code { font-family: 'Fredoka'; background: var(--sol); color: var(--indigo); padding: 2px 18px; border-radius: 14px; margin: 0 8px; }
+  #pista .t { animation: aparece .6s ease-out both; }
+  @keyframes aparece { from { opacity: 0; transform: translateY(24px); } }
+
+  /* likes y top */
+  #likes { position: absolute; top: 1120px; left: 60px; width: 560px; padding: 22px 30px; }
+  #likes .fila { display: flex; justify-content: space-between; font-family: 'Fredoka'; font-weight: 600; font-size: 26px; margin-bottom: 12px; }
+  #likes .tubo { height: 26px; border-radius: 99px; background: rgba(255,255,255,.15); overflow: hidden; }
+  #likes .lleno { height: 100%; width: 0; background: linear-gradient(90deg, #ff5d8f, var(--naranja)); border-radius: 99px; transition: width .6s; }
+  #top { position: absolute; top: 1120px; left: 650px; right: 60px; padding: 18px 24px; font-size: 24px; font-weight: 800; }
+  #top h3 { font-family: 'Fredoka'; font-weight: 600; font-size: 22px; color: var(--cielo); letter-spacing: 2px; margin-bottom: 6px; }
+  #top div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.45; }
+
+  /* ecualizador (abajo; los comentarios de TikTok lo tapan, por eso es solo decorativo) */
+  #eq { position: absolute; left: 0; right: 0; bottom: 0; height: 420px; width: 1080px; opacity: .7; }
+
+  /* entradas */
+  /* letra sincronizada: centrada en el hueco entre «Próximas» y la barra de pistas (la posición la calcula ubicarLetra).
+     En modo cine crece sobre el video. */
+  #letra { position: absolute; left: 50px; right: 50px; top: 800px; z-index: 3; text-align: center; pointer-events: none;
+           padding: 12px 26px; border-radius: 30px; background: transparent;
+           opacity: 0; transition: opacity .6s ease, top .5s ease, background .5s ease, box-shadow .5s ease; }
+  #letra.ver { opacity: 1; }
+  /* con letra, la barra de pistas, los likes y el top bajan lo justo para abrirle espacio (--bajar lo pone ubicarLetra) */
+  #pista, #likes, #top, #entradas { transform: translateY(var(--bajar, 0px)); transition: transform .5s ease, opacity .8s ease; }
+  #pista { transition: transform .5s ease; }
+  @keyframes pistaAparece { from { opacity: 0; transform: translateY(var(--bajar, 0px)) translateY(24px); } }
+  @keyframes pistaArriba { from { opacity: 0; transform: translateY(-24px); } }
+  #avisos { transition: top .5s ease; }
+  /* barra propia de !play, siempre a la vista: entre la cabecera y «Sonando ahora»; en modo cine sube, encima de las pistas */
+  #barraPlay { position: absolute; top: 196px; left: 50%; z-index: 3; transform: translateX(-50%); white-space: nowrap;
+               padding: 8px 26px; border-radius: 999px; font-family: 'Fredoka'; font-weight: 600; font-size: 28px; color: #fff;
+               background: rgba(15, 18, 56, .55); backdrop-filter: blur(12px); box-shadow: inset 0 0 0 2px rgba(255,214,10,.55), 0 8px 24px rgba(0,0,0,.3);
+               text-shadow: 0 2px 6px rgba(0,0,0,.5); transition: top .6s ease, font-size .6s ease; }
+  #barraPlay code { font-family: 'Fredoka'; background: var(--sol); color: var(--indigo); padding: 0 14px; border-radius: 12px; margin: 0 6px; text-shadow: none; }
+  #escenario.cine #barraPlay { top: 148px; font-size: 30px; }
+  #escenario.cine #avisos { top: 340px; }  /* debajo de la barra, que en cine está arriba */
+  #letra div { font-family: 'Fredoka', sans-serif; font-weight: 600; line-height: 1.15; color: #fff;
+               text-shadow: 0 3px 0 rgba(0,0,0,.35), 0 0 18px rgba(0,0,0,.85), 0 0 40px rgba(27,31,94,.9); }
+  #letra .prev, #letra .sig { font-size: 29px; opacity: .6; min-height: 34px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+                              transition: font-size .8s cubic-bezier(.2,.8,.2,1); }
+  #letra .actual { font-size: 50px; margin: 6px 0; min-height: 58px; color: var(--sol); transition: font-size .8s cubic-bezier(.2,.8,.2,1); }
+  #letra .actual.entra { animation: lineaEntra .45s cubic-bezier(.2,.9,.3,1.2) both; }
+  @keyframes lineaEntra { from { opacity: 0; transform: translateY(26px) scale(.96); } }
+  #escenario.cine #letra { background: transparent; box-shadow: none; backdrop-filter: none; }
+  #escenario.cine #letra .actual { font-size: 62px; }
+  #escenario.cine #letra .prev, #escenario.cine #letra .sig { font-size: 34px; }
+  #entradas { position: absolute; top: 1240px; left: 60px; font-size: 24px; font-weight: 700; opacity: 0; transition: opacity .4s; }
+  #entradas.ver { opacity: .85; }
+
+  /* avisos */
+  #avisos { position: absolute; top: 260px; left: 90px; right: 90px; display: flex; flex-direction: column; gap: 14px; pointer-events: none; z-index: 5; }
+  .aviso { padding: 24px 32px; border-radius: 26px; font-size: 30px; font-weight: 800; background: rgba(27,31,94,.94); border: 3px solid var(--cielo);
+           box-shadow: 0 20px 50px rgba(0,0,0,.4); animation: baja .5s cubic-bezier(.2,1.4,.4,1) both; }
+  .aviso small { display: block; font-size: 24px; font-weight: 700; opacity: .8; margin-top: 4px; }
+  .aviso.pedido { border-color: var(--sol); }
+  .aviso.seguir { border-color: #ff5d8f; }
+  .aviso.sale { animation: sube .4s ease-in both; }
+  @keyframes baja { from { opacity: 0; transform: translateY(-60px) scale(.9); } }
+  @keyframes sube { to { opacity: 0; transform: translateY(-40px); } }
+
+  /* regalo grande */
+  #grande { position: absolute; inset: 0; display: grid; place-items: center; z-index: 6; pointer-events: none; opacity: 0; }
+  #grande.ver { animation: grande 4.2s ease both; }
+  #grande .caja { width: 860px; padding: 60px 50px; text-align: center; border-radius: 48px;
+                  background: radial-gradient(circle at 50% 0%, rgba(123,44,191,.5), rgba(27,31,94,.42) 70%);
+                  backdrop-filter: blur(14px) saturate(1.2); border: 4px solid rgba(255,214,10,.85);
+                  box-shadow: 0 0 120px rgba(255,214,10,.4), inset 0 0 60px rgba(0,0,0,.25); }
+  #grande .ico { font-size: 140px; line-height: 1; animation: rebota .8s ease-in-out infinite alternate; }
+  #grande .txt { font-family: 'Fredoka'; font-weight: 700; font-size: 58px; margin-top: 20px; line-height: 1.1;
+                 text-shadow: 0 3px 0 rgba(0,0,0,.45), 0 0 24px rgba(0,0,0,.8); }
+  #grande .sub { font-size: 32px; font-weight: 800; color: var(--sol); margin-top: 18px;
+                 text-shadow: 0 2px 0 rgba(0,0,0,.5), 0 0 18px rgba(0,0,0,.85); }
+  @keyframes grande { 0% { opacity: 0; transform: scale(.6); } 10% { opacity: 1; transform: scale(1.04); } 15% { transform: scale(1); } 85% { opacity: 1; } 100% { opacity: 0; transform: scale(.95); } }
+  @keyframes rebota { to { transform: translateY(-18px) rotate(-6deg); } }
+  #grande .ico img { width: 210px; height: 210px; object-fit: contain; filter: drop-shadow(0 12px 30px rgba(0,0,0,.45)); }
+  #pista .ico-regalo { height: 1.35em; width: auto; vertical-align: -0.32em; margin-right: 8px; filter: drop-shadow(0 3px 6px rgba(0,0,0,.4)); }
+
+  /* animación especial «Quiéreme»: corazón gigante que late, nombre y lluvia de corazones */
+  #quiereme { position: absolute; inset: 0; z-index: 6; pointer-events: none; display: grid; place-items: center; opacity: 0;
+              background: radial-gradient(circle at 50% 45%, rgba(255,64,129,.55), rgba(123,44,191,.3) 45%, rgba(0,0,0,0) 72%),
+                          rgba(12, 6, 30, .3); backdrop-filter: blur(5px); }
+  #quiereme.ver { animation: quiereFondo 5.2s ease both; }
+  #quiereme .centro { text-align: center; transform: translateY(-40px); }
+  #quiereme img { width: 460px; height: 460px; object-fit: contain; filter: drop-shadow(0 0 60px rgba(255,64,129,.9)); }
+  #quiereme.ver img { animation: quiereEntra 1s cubic-bezier(.2,1.6,.4,1) both, latido .9s ease-in-out 1s infinite; }
+  #quiereme .quien { font-family: 'Fredoka'; font-weight: 700; font-size: 72px; color: #fff; margin-top: 10px; line-height: 1.05;
+                     text-shadow: 0 4px 0 #b0124f, 0 0 40px rgba(255,64,129,.9); }
+  #quiereme .dice { font-family: 'Fredoka'; font-weight: 700; font-size: 96px; line-height: 1; margin-top: 6px;
+                    background: linear-gradient(90deg, #ffd1e6, #ff4081, #ffd60a); -webkit-background-clip: text; background-clip: text; color: transparent;
+                    filter: drop-shadow(0 4px 0 rgba(0,0,0,.35)); }
+  #quiereme .veces { font-family: 'Fredoka'; font-weight: 700; font-size: 60px; color: var(--sol); margin-top: 8px; text-shadow: 0 3px 0 rgba(0,0,0,.4); }
+  #quiereme.ver .quien { animation: quiereTexto .7s .35s cubic-bezier(.2,1.4,.4,1) both; }
+  #quiereme.ver .dice { animation: quiereTexto .7s .55s cubic-bezier(.2,1.4,.4,1) both; }
+  #quiereme.ver .veces { animation: quiereTexto .6s .8s cubic-bezier(.2,1.6,.4,1) both; }
+  @keyframes quiereFondo { 0% { opacity: 0; } 8% { opacity: 1; } 88% { opacity: 1; } 100% { opacity: 0; } }
+  @keyframes quiereEntra { from { transform: scale(.2) rotate(-20deg); opacity: 0; } }
+  @keyframes latido { 0%, 100% { transform: scale(1); } 15% { transform: scale(1.14); } 30% { transform: scale(.98); } 45% { transform: scale(1.08); } }
+  @keyframes quiereTexto { from { opacity: 0; transform: translateY(40px) scale(.8); } }
+
+  /* catálogo */
+  #catalogo { position: absolute; top: 250px; left: 60px; right: 60px; bottom: 560px; padding: 44px 50px; z-index: 4; opacity: 0; transform: translateY(40px);
+              transition: opacity .5s, transform .5s; background: rgba(27,31,94,.95); }
+  #catalogo.ver { opacity: 1; transform: none; }
+  #catalogo h2 { font-family: 'Fredoka'; font-weight: 700; font-size: 50px; color: var(--sol); }
+  #catalogo p { font-size: 28px; opacity: .85; margin: 8px 0 26px; }
+  #catalogo ol { list-style: none; columns: 1; }
+  #catalogo li { font-size: 34px; font-weight: 700; padding: 10px 0; display: flex; gap: 20px; border-bottom: 1px solid rgba(255,255,255,.08); }
+  #catalogo li b { font-family: 'Fredoka'; color: var(--indigo); background: var(--cielo); border-radius: 14px; min-width: 64px; text-align: center; }
+  #catalogo.muchas ol { columns: 2; column-gap: 40px; }
+  #catalogo.muchas li { font-size: 26px; }
+
+  #confeti { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 7; }
+
+  /* activar sonido (solo en navegadores que bloquean el autoplay; OBS no lo necesita) */
+  #activar { position: fixed; inset: 0; z-index: 10; display: none; place-items: center; background: rgba(0,0,0,.6); cursor: pointer;
+             font: 700 28px 'Fredoka', sans-serif; color: #fff; }
+  #activar.ver { display: grid; }
+</style>
+</head>
+<body>
+<div id="escenario">
+  <video id="fondo" muted loop autoplay playsinline></video>
+  <div id="fondoyt"><div id="fondoytp"></div></div>
+  <canvas id="estrellas" width="1080" height="1920"></canvas>
+  <div id="velo"></div>
+
+  <div id="cabecera">
+    <div id="marca">PROJECT <b>ALMANACH</b></div>
+    <div id="envivo"><i></i>RADIO EN VIVO</div>
+  </div>
+  <div id="conexion"></div>
+
+  <section id="sonando" class="vidrio">
+    <div id="disco"><img src="/overlay/buho.png" alt=""></div>
+    <div id="ytcaja"><div id="yt"></div></div>
+    <div id="info">
+      <div id="etiqueta">SONANDO AHORA</div>
+      <div id="cancion">—</div>
+      <div id="pidio"></div>
+      <div id="barra"><div id="progreso"></div></div>
+    </div>
+  </section>
+
+  <section id="cola" class="vidrio">
+    <h2>PRÓXIMAS <span id="cuenta"></span></h2>
+    <ul id="filas"></ul>
+    <div id="vacia">La cola está vacía.<br>¡Pide la tuya con <b>!play</b> y el nombre de la canción!</div>
+  </section>
+
+  <div id="barraPlay"></div>
+  <div id="pista"><span class="t"></span></div>
+
+  <section id="likes" class="vidrio">
+    <div class="fila"><span>❤️ META DE LIKES</span><span id="likesn">0 / 0</span></div>
+    <div class="tubo"><div class="lleno" id="likesbar"></div></div>
+  </section>
+  <section id="top" class="vidrio"><h3>TOP DEL LIVE</h3><div id="toplista">Sé el primero 🎁</div></section>
+
+  <div id="entradas"></div>
+  <div id="letra"><div class="prev"></div><div class="actual"></div><div class="sig"></div></div>
+  <canvas id="eq" width="1080" height="420"></canvas>
+
+  <section id="catalogo" class="vidrio">
+    <h2>🎵 Catálogo</h2>
+    <p>Escribe <b>!pedir</b> + el número. Ej: <b>!pedir 2</b></p>
+    <ol id="lista"></ol>
+  </section>
+
+  <div id="avisos"></div>
+  <div id="grande"><div class="caja"><div class="ico">🎁</div><div class="txt"></div><div class="sub"></div></div></div>
+  <div id="quiereme"><div class="centro"><img alt=""><div class="quien"></div><div class="dice">¡Quiéreme!</div><div class="veces"></div></div></div>
+  <canvas id="confeti" width="1080" height="1920"></canvas>
+</div>
+<div id="activar">Toca para activar el sonido</div>
+<audio id="audio" preload="auto"></audio>
+
+<script>
+const $ = s => document.querySelector(s);
+const audio = $('#audio');
+// ?silencio: todo funciona igual pero sin sonido (para mirar el overlay sin oír la música)
+const silencio = new URLSearchParams(location.search).has('silencio');
+audio.muted = silencio;
+let ws, estado = {}, actual = null;
+
+// ---- escala del escenario 1080x1920 a la ventana ----
+function escalar() {
+  const k = Math.min(innerWidth / 1080, innerHeight / 1920);
+  $('#escenario').style.transform = `translate(-50%, -50%) scale(${k})`;
+}
+addEventListener('resize', escalar); escalar();
+
+// ---- conexión con el bot ----
+function conectar() {
+  ws = new WebSocket(`ws://${location.host}/ws`);
+  ws.onopen = () => ws.send(JSON.stringify({ tipo: 'hola', version: 2 }));
+  ws.onmessage = e => recibir(JSON.parse(e.data));
+  ws.onclose = () => { $('#conexion').textContent = 'sin conexión con el bot…'; setTimeout(conectar, 2000); };
+}
+const enviar = m => ws && ws.readyState === 1 && ws.send(JSON.stringify(m));
+
+function recibir(m) {
+  if (m.tipo === 'estado') pintar(m);
+  else if (m.tipo === 'reproducir') reproducir(m);
+  else if (m.tipo === 'alerta') alerta(m);
+  else if (m.tipo === 'entro') entro(m.nombre);
+  else if (m.tipo === 'mostrar_lista') mostrarLista(12000);
+  else if (m.tipo === 'pausa') aplicarPausa(m.valor);
+  else if (m.tipo === 'cine') cineAhora(m.segundos);
+  else if (m.tipo === 'cine_fin') { cineFijo = false; salirCine(); }
+  else if (m.tipo === 'letra') recibirLetra(m);
+}
+
+// ---- estado ----
+const esc = t => String(t ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+let versionVista = 0;
+function pintar(e) {
+  if (versionVista && e.version && e.version !== versionVista) return location.reload(); // se actualizó la página
+  versionVista = e.version;
+  const primera = !estado.tipo;
+  estado = e;
+  const cineCambio = primera || e.cine_cada !== cineAntes[0] || e.cine_dura !== cineAntes[1];
+  cineAntes = [e.cine_cada, e.cine_dura];
+  if (cineCambio && !$('#escenario').classList.contains('cine')) programarCine();
+  if (primera && e.cine_manual) cineAhora(0);
+  if (e.mostrar_catalogo === false) $('#catalogo').classList.remove('ver');
+  aplicarVolumen(e.volumen);
+  $('#conexion').textContent = e.conexion;
+  if (primera || $('#fondo').dataset.src !== e.fondo) {
+    $('#fondo').dataset.src = e.fondo;
+    cambiarFondo(e.fondo, !primera);
+  }
+  const s = e.sonando;
+  if (s) {
+    $('#cancion').textContent = s.titulo;
+    $('#pidio').innerHTML = s.pidio ? `Pedida por <b>${esc(s.pidio)}</b>`
+      : s.recomendada_de ? `📻 Al estilo de <b>${esc(s.recomendada_de)}</b>` : 'Radio Almanach · pide la siguiente 👇';
+  }
+  const filas = e.cola.slice(0, 4); // como mucho 4 a la vista: así queda hueco para la letra
+  colaAlto = filas.length ? 112 + filas.length * 64 : 190;
+  $('#cola').style.height = colaAlto + 'px';
+  $('#filas').innerHTML = filas.map((p, i) =>
+    `<li class="${p.prioridad ? 'prio' : ''}"><span class="num">${p.n}</span><span class="tit">${esc(p.titulo)}</span><span class="quien">${esc(p.pidio)}</span></li>`).join('');
+  $('#vacia').style.display = e.cola.length ? 'none' : 'block';
+  $('#cuenta').textContent = e.en_cola ? `${e.en_cola} en cola` : '';
+  $('#likesn').textContent = `${e.likes} / ${e.meta_likes}`;
+  $('#likesbar').style.width = Math.min(100, e.likes / e.meta_likes * 100) + '%';
+  $('#toplista').innerHTML = e.top.length
+    ? e.top.map((t, i) => `<div>${['🥇', '🥈', '🥉'][i]} ${esc(t.nombre)} · ${t.diamantes} 💎</div>`).join('')
+    : 'Sé el primero 🎁';
+  $('#lista').innerHTML = e.catalogo.map(c => `<li><b>${c.n}</b>${esc(c.titulo)}</li>`).join('');
+  $('#catalogo').classList.toggle('muchas', e.catalogo.length > 8);
+  $('#barraPlay').innerHTML = e.play_comando ? '🎵 Escribe <code>!play</code> y el nombre de la canción'
+                                              : '🎵 Escribe <code>!pedir 2</code> para elegir canción';
+  const efecto = { subir: 'tu canción sube un puesto', primera: 'tu canción pasa a ser la primera', ya: 'tu canción suena YA',
+                   saltar: 'salta la canción que suena' };
+  pistas = [
+    ...(e.regalos_reglas || []).filter(r => efecto[r.accion] || r.animacion).map(r =>
+      `<img class="ico-regalo" src="${esc(r.imagen)}" alt="">${esc(r.nombre)}: ${efecto[r.accion] || '¡sale tu nombre en grande!'}`),
+    '❤️ Dale likes y llena la barra',
+    '<code>!lista</code> muestra todas las canciones',
+    e.fondo_comando && e.fondos && e.fondos.filter(f => !f.oculto).length > 1 ? '🎬 <code>!fondo</code> cambia el video de fondo' : '',
+  ];
+}
+
+// ---- fondo ----
+// Con transición: el video actual se desvanece, cambia y vuelve a aparecer cuando ya puede reproducirse.
+function cambiarFondo(fuente, suave) {
+  const v = $('#fondo'), id = idYoutube(fuente);
+  $('#escenario').classList.toggle('video-propio', !/\/fondo\/fondo\.mp4$/.test(fuente));
+  $('#fondoyt').style.display = id ? 'block' : 'none';
+  if (id) { v.style.display = 'none'; v.removeAttribute('src'); ponerFondoYoutube(id); return; }
+  if (fondoYt) fondoYt.stopVideo();
+  v.style.display = '';
+  if (!suave) { v.src = fuente; return; }
+  v.classList.add('cambiando');
+  setTimeout(() => {
+    v.src = fuente;
+    v.addEventListener('playing', () => v.classList.remove('cambiando'), { once: true });
+    setTimeout(() => v.classList.remove('cambiando'), 2500); // por si no llega «playing»
+  }, 500);
+}
+
+// ---- letra sincronizada ----
+// Va centrada entre el borde de abajo de «Próximas» y la barra de pistas (top 970); si no cabe, la barra,
+// los likes y el top bajan lo necesario. Sin letra vuelven a su lugar.
+let colaAlto = 190;
+function ubicarLetra() {
+  const el = $('#letra'), arriba = 580 + colaAlto, alto = el.offsetHeight;
+  const bajar = Math.max(0, arriba + alto + 24 - 970);
+  const top = Math.round(arriba + (970 + bajar - arriba - alto) / 2);
+  if (+el.dataset.top !== top) { el.style.top = top + 'px'; el.dataset.top = top; }
+  if (+el.dataset.bajar !== bajar) { $('#escenario').style.setProperty('--bajar', bajar + 'px'); el.dataset.bajar = bajar; }
+}
+function ocultarLetra() {
+  $('#letra').classList.remove('ver');
+  if (+$('#letra').dataset.bajar) { $('#escenario').style.setProperty('--bajar', '0px'); $('#letra').dataset.bajar = 0; }
+}
+// El bot manda varias versiones de LRCLIB; se usa la de duración más parecida al video que suena.
+let letraCand = null, letra = null, letraIdx = -2;
+function recibirLetra(m) {
+  if (!actual || m.id !== actual.id) return;
+  letraCand = m.candidatos && m.candidatos.length ? m.candidatos : null;
+  letra = null; letraIdx = -2;
+}
+function quitarLetra() {
+  letraCand = null; letra = null; letraIdx = -2;
+  ocultarLetra();
+}
+function duracionActual() {
+  if (actual && actual.yt) return ytListo ? yt.getDuration() : 0;
+  return audio.duration || 0;
+}
+function tiempoActual() {
+  if (actual && actual.yt) return ytListo ? yt.getCurrentTime() : 0;
+  return audio.currentTime || 0;
+}
+function elegirLetra(dur) {
+  let mejor = null;
+  for (const c of letraCand) if (!mejor || Math.abs(c.duracion - dur) < Math.abs(mejor.duracion - dur)) mejor = c;
+  // con más de 6 s de diferencia es otra versión de la canción: la letra iría desfasada, mejor no mostrarla
+  return mejor && (!mejor.duracion || Math.abs(mejor.duracion - dur) <= 6) ? mejor.lineas : [];
+}
+const textoLinea = l => (l && l[1]) || (l ? '♪' : '');
+function pintarLetra() {
+  if (estado.mostrar_letra === false || !letraCand) { ocultarLetra(); return; }
+  if (!letra) {
+    const dur = duracionActual();
+    if (!dur) return;
+    letra = elegirLetra(dur);
+  }
+  if (!letra.length) { ocultarLetra(); return; }
+  const t = tiempoActual() - (estado.letra_desfase || 0);
+  let i = -1;
+  while (i + 1 < letra.length && letra[i + 1][0] <= t) i++;
+  const ultima = letra[letra.length - 1][0];
+  // se ve desde 3 s antes de la primera línea hasta 6 s después de la última
+  const visible = t >= letra[0][0] - 3 && t <= ultima + 6;
+  if (visible) { $('#letra').classList.add('ver'); ubicarLetra(); } else ocultarLetra();
+  if (i === letraIdx) return;
+  letraIdx = i;
+  $('#letra .prev').textContent = textoLinea(letra[i - 1]);
+  const a = $('#letra .actual');
+  a.textContent = i < 0 ? '' : textoLinea(letra[i]);
+  a.classList.remove('entra'); void a.offsetWidth; a.classList.add('entra');
+  $('#letra .sig').textContent = textoLinea(letra[i + 1]);
+}
+
+// ---- modo cine ----
+let cineT;
+function programarCine() {
+  clearTimeout(cineT);
+  if (!estado.cine_cada || !estado.cine_dura) return;
+  cineT = setTimeout(() => {
+    if ($('#catalogo').classList.contains('ver')) return programarCine(); // no tapar el catálogo; se intenta en el próximo ciclo
+    $('#escenario').classList.add('cine');
+    cineT = setTimeout(salirCine, estado.cine_dura * 1000);
+  }, estado.cine_cada * 1000);
+}
+function salirCine() {
+  $('#escenario').classList.remove('cine');
+  programarCine();
+}
+let cineAntes = [], cineFijo = false;
+// desde el panel de administración: modo cine ya, por `segundos`; con 0 queda hasta que llegue cine_fin
+function cineAhora(segundos) {
+  clearTimeout(cineT);
+  $('#escenario').classList.add('cine');
+  cineFijo = !segundos;
+  if (segundos) cineT = setTimeout(salirCine, segundos * 1000);
+}
+
+// ---- pausa y volumen (panel de administración) ----
+let pausado = false;
+function aplicarPausa(valor) {
+  pausado = !!valor;
+  if (actual && actual.yt) { if (ytListo) pausado ? yt.pauseVideo() : yt.playVideo(); }
+  else if (pausado) audio.pause();
+  else audio.play().catch(() => {});
+}
+function aplicarVolumen(v) {
+  v = Math.max(0, Math.min(100, v ?? 100));
+  audio.volume = v / 100;
+  if (ytListo) yt.setVolume(v);
+}
+
+// ---- audio ----
+function reproducir(p) {
+  if ($('#escenario').classList.contains('cine') && !cineFijo) salirCine(); // canción nueva: que se vea el título (salvo cine manual)
+  if (!actual || actual.id !== p.id) quitarLetra(); // otra versión de la misma canción conserva su letra
+  actual = p;
+  pausado = false;
+  $('#cancion').textContent = p.titulo;
+  $('#sonando').classList.toggle('youtube', !!p.yt);
+  if (p.yt) {
+    audio.pause();
+    reproducirYoutube(p);
+    return;
+  }
+  if (yt && ytListo) yt.stopVideo();
+  audio.src = p.url;
+  audio.currentTime = 0;
+  audio.play().then(() => $('#activar').classList.remove('ver')).catch(() => $('#activar').classList.add('ver'));
+}
+
+// ---- YouTube ----
+let yt, ytListo = false, ytPendiente = null, ytVigia;
+let apiYoutube = false, fondoYt = null, fondoPendiente = null;
+const idYoutube = enlace => (String(enlace || '').match(/(?:v=|youtu\.be\/|\/shorts\/)([\w-]{11})/) || [])[1];
+const api = document.createElement('script');
+api.src = 'https://www.youtube.com/iframe_api';
+document.head.appendChild(api);
+window.onYouTubeIframeAPIReady = () => {
+  apiYoutube = true;
+  if (fondoPendiente) ponerFondoYoutube(fondoPendiente);
+  yt = new YT.Player('yt', {
+    width: 220, height: 220,
+    playerVars: { autoplay: 1, controls: 0, disablekb: 1, modestbranding: 1, rel: 0, playsinline: 1, origin: location.origin },
+    events: {
+      onReady: () => {
+        ytListo = true;
+        if (silencio) yt.mute();
+        aplicarVolumen(estado.volumen);
+        if (ytPendiente) reproducirYoutube(ytPendiente);
+      },
+      onStateChange: e => {
+        if (e.data === YT.PlayerState.PLAYING) { $('#activar').classList.remove('ver'); clearTimeout(ytVigia); }
+        if (e.data === YT.PlayerState.ENDED && actual && actual.yt) enviar({ tipo: 'termino', id: actual.id });
+      },
+      // 101/150: el dueño no deja reproducirlo fuera de YouTube. El bot decide: otra versión o la siguiente.
+      onError: e => {
+        if (!actual || !actual.yt) return;
+        const { id, yt: video } = actual;
+        setTimeout(() => enviar({ tipo: 'termino', id, yt: video, error: e.data || 'desconocido' }), 600);
+      },
+    },
+  });
+};
+// Video de fondo: silenciado y en bucle; su audio nunca sale, la música va por el otro reproductor.
+function ponerFondoYoutube(id) {
+  if (!apiYoutube) { fondoPendiente = id; return; }
+  fondoPendiente = null;
+  if (fondoYt) { fondoYt.loadPlaylist([id]); fondoYt.setLoop(true); return; }
+  fondoYt = new YT.Player('fondoytp', {
+    width: 3414, height: 1920, videoId: id,
+    playerVars: { autoplay: 1, mute: 1, controls: 0, disablekb: 1, loop: 1, playlist: id, modestbranding: 1,
+                  rel: 0, iv_load_policy: 3, playsinline: 1, origin: location.origin },
+    events: {
+      onReady: e => { e.target.mute(); e.target.playVideo(); },
+      onStateChange: e => { if (e.data === YT.PlayerState.ENDED) { e.target.seekTo(0); e.target.playVideo(); } },
+      // 101/150: no se deja reproducir fuera de YouTube; queda el fondo local
+      onError: () => {
+        $('#fondoyt').style.display = 'none';
+        $('#fondo').style.display = '';
+        $('#fondo').src = '/fondo/fondo.mp4';
+      },
+    },
+  });
+}
+
+function reproducirYoutube(p) {
+  if (!ytListo) { ytPendiente = p; return; }
+  ytPendiente = null;
+  yt.loadVideoById(p.yt);
+  clearTimeout(ytVigia);
+  // si el navegador bloquea el autoplay con sonido, el video no arranca: se pide un toque
+  ytVigia = setTimeout(() => { if (yt.getPlayerState() !== YT.PlayerState.PLAYING) $('#activar').classList.add('ver'); }, 4000);
+}
+const sonandoYoutube = () => actual && actual.yt && ytListo && yt.getPlayerState() === YT.PlayerState.PLAYING;
+audio.addEventListener('ended', () => actual && enviar({ tipo: 'termino', id: actual.id }));
+audio.addEventListener('error', () => actual && setTimeout(() => enviar({ tipo: 'termino', id: actual.id }), 2000));
+audio.addEventListener('play', () => $('#disco').classList.remove('pausa'));
+audio.addEventListener('pause', () => $('#disco').classList.add('pausa'));
+$('#activar').addEventListener('click', () => {
+  if (actual && actual.yt) yt && ytListo && yt.playVideo();
+  else { prepararAnalizador(); audio.play(); }
+  $('#activar').classList.remove('ver');
+});
+
+// ---- pistas rotativas ----
+let pistas = ['❤️ Dale likes y llena la barra'];
+let ip = 0;
+function rotarPista() {
+  let p = pistas[ip++ % pistas.length];
+  while (!p || (p.includes('!lista') && estado.mostrar_catalogo === false)) p = pistas[ip++ % pistas.length];
+  $('#pista .t').outerHTML = `<span class="t">${p}</span>`;
+}
+rotarPista(); setInterval(rotarPista, 5000);
+
+// ---- catálogo ----
+let ocultarLista;
+function mostrarLista(ms) {
+  if (estado.mostrar_catalogo === false) return;
+  $('#catalogo').classList.add('ver');
+  clearTimeout(ocultarLista);
+  ocultarLista = setTimeout(() => $('#catalogo').classList.remove('ver'), ms);
+}
+setInterval(() => mostrarLista(10000), 60000);
+
+// ---- avisos ----
+// Las alertas grandes van en fila: si llegan varios regalos seguidos, cada uno tiene su momento.
+const filaGrande = [];
+let grandeOcupado = false;
+function alerta(a) {
+  if (a.clase === 'regalo' || a.clase === 'fiesta') {
+    if (filaGrande.length < 12) filaGrande.push(a);
+    if (!grandeOcupado) siguienteGrande();
+    return;
+  }
+  const d = document.createElement('div');
+  d.className = 'aviso ' + a.clase;
+  d.innerHTML = `${a.clase === 'pedido' ? '🎵 ' : a.clase === 'seguir' ? '💖 ' : ''}${esc(a.texto)}${a.sub ? `<small>${esc(a.sub)}</small>` : ''}`;
+  const caja = $('#avisos');
+  caja.appendChild(d);
+  while (caja.children.length > 3) caja.firstChild.remove();
+  setTimeout(() => { d.classList.add('sale'); setTimeout(() => d.remove(), 400); }, 4000);
+}
+
+function siguienteGrande() {
+  const a = filaGrande.shift();
+  if (!a) { grandeOcupado = false; return; }
+  grandeOcupado = true;
+  if (a.animacion === 'quiereme') {
+    const q = $('#quiereme');
+    q.querySelector('img').src = a.imagen || '/regalos/7934.webp';
+    q.querySelector('.quien').textContent = a.nombre || '';
+    q.querySelector('.veces').textContent = a.cantidad > 1 ? `×${a.cantidad}` : '';
+    q.classList.remove('ver'); void q.offsetWidth; q.classList.add('ver');
+    corazones(90);
+    setTimeout(siguienteGrande, 5300);
+    return;
+  }
+  const g = $('#grande'), ico = g.querySelector('.ico');
+  if (a.imagen) { ico.innerHTML = ''; const img = new Image(); img.src = a.imagen; img.alt = ''; ico.appendChild(img); }
+  else ico.textContent = a.clase === 'fiesta' ? '🎉' : '🎁';
+  g.querySelector('.txt').textContent = a.texto;
+  g.querySelector('.sub').textContent = a.sub;
+  g.classList.remove('ver'); void g.offsetWidth; g.classList.add('ver');
+  confeti(a.clase === 'fiesta' ? 260 : 140);
+  setTimeout(siguienteGrande, 4300);
+}
+
+let tEntro;
+function entro(nombre) {
+  const e = $('#entradas');
+  e.textContent = `👋 ${nombre} entró al live`;
+  e.classList.add('ver');
+  clearTimeout(tEntro); tEntro = setTimeout(() => e.classList.remove('ver'), 2500);
+}
+
+// ---- confeti ----
+const cf = $('#confeti').getContext('2d');
+let piezas = [];
+function confeti(n) {
+  const colores = ['#FFD60A', '#4CC9F0', '#FF8C42', '#7B2CBF', '#ff5d8f', '#ffffff'];
+  for (let i = 0; i < n; i++) piezas.push({
+    x: 540 + (Math.random() - .5) * 300, y: 900, vx: (Math.random() - .5) * 26, vy: -Math.random() * 30 - 10,
+    r: Math.random() * Math.PI, vr: (Math.random() - .5) * .4, c: colores[i % colores.length], w: 14 + Math.random() * 12, vida: 1,
+  });
+}
+
+// corazones que suben desde abajo meciéndose (para «Quiéreme»)
+function corazones(n) {
+  const colores = ['#ff4081', '#ff7aa8', '#ffd1e6', '#e0115f', '#ffd60a'];
+  for (let i = 0; i < n; i++) piezas.push({
+    corazon: true, x: Math.random() * 1080, y: 1950 + Math.random() * 500, vx: 0, vy: -(6 + Math.random() * 8),
+    fase: Math.random() * 6, r: (Math.random() - .5) * .5, vr: 0, c: colores[i % colores.length], w: 34 + Math.random() * 46, vida: 1,
+  });
+}
+function dibujarCorazon(ctx, w) {
+  const s = w / 32;
+  ctx.beginPath();
+  ctx.moveTo(0, 10 * s);
+  ctx.bezierCurveTo(-16 * s, -2 * s, -10 * s, -16 * s, 0, -7 * s);
+  ctx.bezierCurveTo(10 * s, -16 * s, 16 * s, -2 * s, 0, 10 * s);
+  ctx.fill();
+}
+
+// ---- estrellas ----
+const st = $('#estrellas').getContext('2d');
+const estrellas = Array.from({ length: 140 }, () => ({ x: Math.random() * 1080, y: Math.random() * 1920, r: Math.random() * 2.4 + .6, f: Math.random() * 6 }));
+
+// ---- ecualizador ----
+const eq = $('#eq').getContext('2d');
+let ctxAudio, analizador, datos;
+// El audio solo se enruta por WebAudio si el contexto ya corre; si no, quedaría en silencio.
+function prepararAnalizador() {
+  if (analizador) return;
+  try {
+    ctxAudio = ctxAudio || new (window.AudioContext || window.webkitAudioContext)();
+    ctxAudio.resume().then(() => {
+      if (analizador || ctxAudio.state !== 'running') return;
+      const fuente = ctxAudio.createMediaElementSource(audio);
+      analizador = ctxAudio.createAnalyser();
+      analizador.fftSize = 128;
+      fuente.connect(analizador); analizador.connect(ctxAudio.destination);
+      datos = new Uint8Array(analizador.frequencyBinCount);
+    });
+  } catch (e) { analizador = null; }
+}
+audio.addEventListener('play', prepararAnalizador);
+
+function cuadro(t) {
+  // estrellas que titilan
+  st.clearRect(0, 0, 1080, 1920);
+  for (const s of estrellas) {
+    st.globalAlpha = .35 + .35 * Math.sin(t / 700 + s.f);
+    st.fillStyle = '#fff'; st.beginPath(); st.arc(s.x, s.y, s.r, 0, 7); st.fill();
+  }
+  st.globalAlpha = 1;
+
+  // progreso
+  if (actual && actual.yt) {
+    const d = ytListo && yt.getDuration();
+    if (d) $('#progreso').style.width = (yt.getCurrentTime() / d * 100) + '%';
+  } else if (audio.duration) $('#progreso').style.width = (audio.currentTime / audio.duration * 100) + '%';
+  pintarLetra();
+
+  // ecualizador
+  eq.clearRect(0, 0, 1080, 420);
+  const barras = 32, ancho = 1080 / barras;
+  if (analizador) analizador.getByteFrequencyData(datos);
+  for (let i = 0; i < barras; i++) {
+    // el audio de YouTube no se puede analizar (va dentro de su iframe): ahí las barras bailan solas
+    const v = analizador && !audio.paused ? datos[Math.floor(i * datos.length / barras / 1.4)] / 255
+      : sonandoYoutube() ? .35 + .3 * Math.sin(t / 180 + i * .7) * Math.sin(t / 530 + i * .3)
+      : .08 + .05 * Math.sin(t / 400 + i);
+    const h = 30 + v * 360;
+    const g = eq.createLinearGradient(0, 420 - h, 0, 420);
+    g.addColorStop(0, '#FFD60A'); g.addColorStop(1, 'rgba(76,201,240,.2)');
+    eq.fillStyle = g;
+    eq.beginPath(); eq.roundRect(i * ancho + 6, 420 - h, ancho - 12, h, 10); eq.fill();
+  }
+
+  // confeti
+  cf.clearRect(0, 0, 1080, 1920);
+  piezas = piezas.filter(p => p.vida > 0 && (p.corazon ? p.y > -100 : p.y < 2000));
+  for (const p of piezas) {
+    if (p.corazon) { p.fase += .05; p.x += Math.sin(p.fase) * 2.2; p.y += p.vy; p.vida -= .0025; }
+    else { p.vy += .9; p.vx *= .99; p.x += p.vx; p.y += p.vy; p.r += p.vr; p.vida -= .004; }
+    cf.save(); cf.translate(p.x, p.y); cf.rotate(p.r); cf.globalAlpha = Math.min(1, p.vida * 2);
+    cf.fillStyle = p.c;
+    if (p.corazon) dibujarCorazon(cf, p.w); else cf.fillRect(-p.w / 2, -p.w / 4, p.w, p.w / 2);
+    cf.restore();
+  }
+  requestAnimationFrame(cuadro);
+}
+requestAnimationFrame(cuadro);
+
+$('#fondo').addEventListener('error', () => { $('#fondo').style.display = 'none'; });
+conectar();
+</script>
+</body>
+</html>

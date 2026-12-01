@@ -1,0 +1,47 @@
+{
+  "fuente": "youtube",
+  "usuario": "",
+  "puerto": 8765,
+  "max_por_persona": 2,
+  "votos_saltar": 3,
+  "meta_likes": 300,
+  "diamantes_ya": 99,
+  "fondo": "/fondo/tt-7697277046212381965.mp4",
+  "cine_cada": 10,
+  "cine_dura": 20,
+  "mostrar_catalogo": false,
+  "fondo_comando": true,
+  "fondo_espera": 30,
+  "play_comando": true,
+  "mostrar_letra": true,
+  "letra_desfase": 0.5,
+  "radio_auto": true,
+  "radio_semilla": {
+    "yt": "PHa0gdc_N9Q",
+    "titulo": "Saturno"
+  },
+  "fondo_auto_cada": 90,
+  "regalo_umbrales": {
+    "subir": 5,
+    "primera": 10,
+    "ya": 30
+  },
+  "regalos": {
+    "5487": {
+      "accion": "subir"
+    },
+    "8913": {
+      "accion": "primera"
+    },
+    "5879": {
+      "accion": "ya"
+    },
+    "7934": {
+      "accion": "nada",
+      "animacion": "quiereme"
+    },
+    "51281": {
+      "accion": "saltar"
+    }
+  }
+}
